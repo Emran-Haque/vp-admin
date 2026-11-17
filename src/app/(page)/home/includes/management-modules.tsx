@@ -59,25 +59,24 @@ export default function ManagementModules() {
     <section>
       <SectionHeader title="ম্যানেজমেন্ট মডিউল" description="বিদ্যমান কন্টেন্ট দেখুন ও এডিট করুন" />
 
-      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      {/* Two-up grid on phones; the whole card is the link so it's easy to tap. */}
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
         {modules.map(({ title, description, href, icon: Icon, iconWrap, iconColor }) => (
-          <div
+          <Link
             key={title}
-            className="flex flex-col rounded-lg border border-slate-800 bg-slate-900 p-5 shadow-[0px_8px_32px_-8px_rgba(0,0,0,0.40)]"
+            href={href}
+            className="flex min-w-0 flex-col rounded-lg border border-slate-800 bg-slate-900 p-3 shadow-[0px_8px_32px_-8px_rgba(0,0,0,0.40)] transition-colors hover:border-slate-700 sm:p-5"
           >
-            <span className={`flex size-12 items-center justify-center rounded-2xl ${iconWrap}`}>
-              <Icon size={28} className={iconColor} strokeWidth={2} />
+            <span className={`flex size-10 items-center justify-center rounded-xl sm:size-12 sm:rounded-2xl ${iconWrap}`}>
+              <Icon className={`size-5 sm:size-7 ${iconColor}`} strokeWidth={2} />
             </span>
-            <p className="mt-4 text-lg font-bold leading-7 text-blue-50">{title}</p>
-            <p className="mt-1 text-sm text-slate-400">{description}</p>
-            <Link
-              href={href}
-              className={`mt-4 flex items-center gap-1.5 text-sm font-medium ${iconColor}`}
-            >
+            <p className="mt-3 text-sm font-bold leading-5 text-blue-50 sm:mt-4 sm:text-lg sm:leading-7">{title}</p>
+            <p className="mt-1 line-clamp-2 text-xs text-slate-400 sm:text-sm">{description}</p>
+            <span className={`mt-auto flex items-center gap-1.5 pt-3 text-xs font-medium sm:pt-4 sm:text-sm ${iconColor}`}>
               খুলুন
               <ArrowRight size={14} />
-            </Link>
-          </div>
+            </span>
+          </Link>
         ))}
       </div>
     </section>

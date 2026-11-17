@@ -13,6 +13,12 @@ import type { Paginated } from "./types";
 /** "stu_result" = the result sent to the student's own number (offline exams). */
 export type SmsCampaignKind = "result" | "absent" | "instant" | "stu_result";
 
+export type SmsBalance = {
+  balance: number | null;
+  error: string;
+  checked_at: string;
+};
+
 export type SmsCampaignStatus =
   | "draft"
   | "queued"
@@ -186,6 +192,14 @@ export const guardianSmsApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: [{ type: "SmsTemplates", id: "LIST" }],
     }),
+    /** BulkSMSBD credit balance in taka; `balance` is null when the gateway refused. */
+    getSmsBalance: builder.query<SmsBalance, { refresh?: boolean } | void>({
+      query: (args) => ({
+        url: "admin/sms-balance/",
+        params: args && args.refresh ? { refresh: 1 } : undefined,
+      }),
+      keepUnusedDataFor: 60,
+    }),
   }),
   overrideExisting: false,
 });
@@ -200,4 +214,6 @@ export const {
   useRetryFailedCampaignMutation,
   useGetSmsTemplatesQuery,
   useUpdateSmsTemplateMutation,
+  useGetSmsBalanceQuery,
+  useLazyGetSmsBalanceQuery,
 } = guardianSmsApi;
