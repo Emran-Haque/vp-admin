@@ -456,7 +456,12 @@ export type ExamBatchEnrollment = {
   source: string;
   enrolled_at: string;
   is_active: boolean;
+  /** Set while an admin has removed the student from the batch. */
+  removed_at?: string | null;
+  removed_by_name?: string;
 };
+
+export type ExamBatchEnrollmentAction = "remove" | "restore";
 
 export const examsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -781,6 +786,21 @@ export const examsApi = baseApi.injectEndpoints({
       query: (id) => `admin/exam-batches/${id}/enrollments/`,
       providesTags: (_result, _error, id) => [{ type: "ExamBatches", id: `enrollments-${id}` }],
     }),
+    updateExamBatchEnrollmentStatus: builder.mutation<
+      ExamBatchEnrollment,
+      { batchId: number; enrollmentId: number; action: ExamBatchEnrollmentAction }
+    >({
+      query: ({ batchId, enrollmentId, action }) => ({
+        url: `admin/exam-batches/${batchId}/enrollments/${enrollmentId}/status/`,
+        method: "POST",
+        body: { action },
+      }),
+      invalidatesTags: (_result, _error, { batchId }) => [
+        { type: "ExamBatches", id: `enrollments-${batchId}` },
+        { type: "ExamBatches", id: batchId },
+        { type: "ExamBatches", id: "LIST" },
+      ],
+    }),
   }),
   overrideExisting: false,
 });
@@ -825,6 +845,7 @@ export const {
   useRemoveExamFromBatchMutation,
   useImportRoutineMutation,
   useGetExamBatchEnrollmentsQuery,
+  useUpdateExamBatchEnrollmentStatusMutation,
   useGetBatchJoinRequestsQuery,
   useUpdateJoinRequestMutation,
 } = examsApi;

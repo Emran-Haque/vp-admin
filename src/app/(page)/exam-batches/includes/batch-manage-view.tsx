@@ -12,7 +12,9 @@ import {
   ListChecks,
   Pencil,
   Plus,
+  RotateCcw,
   Trash2,
+  UserMinus,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -21,9 +23,14 @@ import {
   useGetExamBatchQuery,
   useGetExamBatchEnrollmentsQuery,
   useDeleteExamMutation,
+  useUpdateExamBatchEnrollmentStatusMutation,
   type ExamBatch,
+  type ExamBatchEnrollment,
+  type ExamBatchEnrollmentAction,
   type ExamBatchExam,
 } from "@/redux/api/examsApi";
+import ConfirmActionDialog from "@/components/confirm-action-dialog";
+import { extractErrorMessage } from "@/lib/api-error";
 import { useAppDispatch } from "@/redux/hooks";
 import BulkEnrollmentImport from "@/app/(page)/courses/[id]/includes/bulk-enrollment-import";
 import { PageLoader } from "@/components/loaders";
@@ -154,7 +161,7 @@ export default function BatchManageView({
       </section>
 
       {showJoinRequests ? <JoinRequestsPanel batchId={batchId} /> : null}
-      {showStudents ? <EnrollmentPanel batchId={batchId} /> : null}
+      {showStudents ? <EnrollmentPanel batchId={batchId} batchTitle={batch.title} /> : null}
 
       <section className="rounded-3xl border border-slate-800 bg-slate-900 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -281,32 +288,88 @@ export default function BatchManageView({
   );
 }
 
-function EnrollmentPanel({ batchId }: { batchId: number }) {
+function EnrollmentPanel({ batchId, batchTitle }: { batchId: number; batchTitle: string }) {
   const { data, isFetching, isError, error } = useGetExamBatchEnrollmentsQuery(batchId);
+  const [updateStatus, { isLoading: isUpdating }] = useUpdateExamBatchEnrollmentStatusMutation();
+  const [tab, setTab] = useState<"active" | "removed">("active");
+  const [pending, setPending] = useState<{ item: ExamBatchEnrollment; action: ExamBatchEnrollmentAction } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const rows = data ?? [];
+  const active = rows.filter((item) => item.is_active);
+  const activeStudents = new Set(active.map((item) => item.student));
+  // A removed row whose student is back (re-added or bought again) is history,
+  // not someone to bring back; rows deactivated without an admin removal
+  // (e.g. a cancelled order) are not shown either.
+  const removed = rows.filter(
+    (item) => !item.is_active && item.removed_at && !activeStudents.has(item.student),
+  );
+  const shown = tab === "active" ? active : removed;
+
+  const confirm = async () => {
+    if (!pending) return;
+    setActionError(null);
+    try {
+      await updateStatus({ batchId, enrollmentId: pending.item.id, action: pending.action }).unwrap();
+    } catch (err) {
+      setActionError(extractErrorMessage(err));
+    } finally {
+      setPending(null);
+    }
+  };
+
+  const name = pending?.item.student_name || "শিক্ষার্থী";
   return (
     <section className="rounded-3xl border border-slate-800 bg-slate-900 p-6">
-      <div className="mb-4 flex items-center gap-2 text-blue-50">
-        <Users size={18} />
-        <h2 className="text-lg font-bold">ক্রয়কৃত / নিবন্ধিত শিক্ষার্থী</h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-blue-50">
+          <Users size={18} />
+          <h2 className="text-lg font-bold">ক্রয়কৃত / নিবন্ধিত শিক্ষার্থী</h2>
+        </div>
+        <div className="flex gap-1 rounded-xl bg-slate-950/60 p-1" role="tablist">
+          {(
+            [
+              ["active", "ভর্তি", active.length],
+              ["removed", "সরানো", removed.length],
+            ] as const
+          ).map(([value, label, count]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={tab === value}
+              onClick={() => setTab(value)}
+              className={`rounded-lg px-3.5 py-2 text-sm font-bold transition ${tab === value ? "bg-cyan-600 text-white" : "text-slate-400 hover:bg-white/5"}`}
+            >
+              {label} ({bn(count)})
+            </button>
+          ))}
+        </div>
       </div>
-      {isFetching ? (
+      {actionError ? (
+        <p className="mb-3 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-300">{actionError}</p>
+      ) : null}
+      {isFetching && !data ? (
         <p className="text-sm text-slate-400">শিক্ষার্থীর তালিকা লোড হচ্ছে...</p>
       ) : isError ? (
         <ErrorState message="নিবন্ধিত শিক্ষার্থীর তালিকা আনতে সমস্যা হচ্ছে।" error={error} />
-      ) : !data || data.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-slate-800 p-5 text-center text-sm text-slate-400">এখনো কোনো শিক্ষার্থী নিবন্ধিত হয়নি।</p>
+      ) : shown.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-slate-800 p-5 text-center text-sm text-slate-400">
+          {tab === "active" ? "এখনো কোনো শিক্ষার্থী নিবন্ধিত হয়নি।" : "এই ব্যাচ থেকে কাউকে সরানো হয়নি।"}
+        </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-left text-sm">
+          <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="text-xs text-slate-400">
               <tr className="border-b border-slate-800">
                 <th className="px-4 py-3">শিক্ষার্থী</th>
                 <th className="px-4 py-3">ইমেইল</th>
                 <th className="px-4 py-3">অবস্থা</th>
+                <th className="px-4 py-3 text-right">অ্যাকশন</th>
               </tr>
             </thead>
             <tbody>
-              {data.map((item) => (
+              {shown.map((item) => (
                 <tr key={item.id} className="border-b border-slate-800/60">
                   <td className="px-4 py-3 font-bold text-slate-100">
                     <span className="flex items-center gap-2.5">
@@ -323,9 +386,40 @@ function EnrollmentPanel({ batchId }: { batchId: number }) {
                   </td>
                   <td className="px-4 py-3 text-slate-400">{item.student_email}</td>
                   <td className="px-4 py-3">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 text-xs font-bold text-emerald-300">
-                      <CheckCircle2 size={13} /> {item.is_active ? "সক্রিয়" : "নিষ্ক্রিয়"}
-                    </span>
+                    {item.is_active ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 text-xs font-bold text-emerald-300">
+                        <CheckCircle2 size={13} /> সক্রিয়
+                      </span>
+                    ) : (
+                      <span className="text-xs text-slate-400">
+                        <span className="inline-flex rounded-full bg-red-500/10 px-2 py-1 font-bold text-red-300">সরানো</span>
+                        {item.removed_at ? (
+                          <span className="mt-1 block">
+                            {new Date(item.removed_at).toLocaleDateString("bn-BD", { day: "numeric", month: "short", year: "numeric" })}
+                            {item.removed_by_name ? ` · ${item.removed_by_name}` : ""}
+                          </span>
+                        ) : null}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {item.is_active ? (
+                      <button
+                        type="button"
+                        onClick={() => setPending({ item, action: "remove" })}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 px-3 py-1.5 text-xs font-bold text-red-300 hover:bg-red-500/10"
+                      >
+                        <UserMinus size={14} /> ব্যাচ থেকে সরান
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setPending({ item, action: "restore" })}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/10"
+                      >
+                        <RotateCcw size={14} /> ফেরত আনুন
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -333,6 +427,19 @@ function EnrollmentPanel({ batchId }: { batchId: number }) {
           </table>
         </div>
       )}
+      <ConfirmActionDialog
+        open={pending !== null}
+        title={pending?.action === "remove" ? "ব্যাচ থেকে সরাবেন?" : "ব্যাচে ফেরত আনবেন?"}
+        message={
+          pending?.action === "remove"
+            ? `${name} কে “${batchTitle}” ব্যাচ থেকে সরানো হবে — ব্যাচের পরীক্ষাগুলো আর দিতে পারবে না। অর্ডার, পেমেন্ট ও রেজাল্ট মুছবে না, টাকা নিজে থেকে ফেরত যাবে না। “সরানো” ট্যাব থেকে পরে ফেরত আনা যাবে।`
+            : `${name} আবার “${batchTitle}” ব্যাচের পরীক্ষা দিতে পারবে।`
+        }
+        confirmLabel={pending?.action === "remove" ? "ব্যাচ থেকে সরান" : "ফেরত আনুন"}
+        isLoading={isUpdating}
+        onClose={() => setPending(null)}
+        onConfirm={confirm}
+      />
     </section>
   );
 }
