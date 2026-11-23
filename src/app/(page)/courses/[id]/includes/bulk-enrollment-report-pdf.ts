@@ -133,10 +133,12 @@ function buildReportDocument(rows: ReportRow[], job: BulkEnrollmentJob) {
   const origin = window.location.origin;
   const fontUrl = escapeHtml(`${origin}/fonts/NotoSansBengali-Regular.ttf`);
   const logoUrl = escapeHtml(`${origin}/main_logo.png`);
-  const safeCourse = job.course_title
+  // A job enrolls into a course or an exam batch; older API answers lack target_title.
+  const targetTitle = job.target_title || job.course_title || job.exam_batch_title || "";
+  const safeTarget = targetTitle
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-|-$/g, "");
-  const title = `bulk-enrollment-${safeCourse || job.course}-${job.id}`;
+  const title = `bulk-enrollment-${safeTarget || job.course || job.exam_batch}-${job.id}`;
 
   return `<!doctype html>
 <html lang="bn">
@@ -336,7 +338,7 @@ function buildReportDocument(rows: ReportRow[], job: BulkEnrollmentJob) {
 
     <section class="course">
       <div>
-        <h1>${escapeHtml(job.course_title)}</h1>
+        <h1>${escapeHtml(targetTitle)}</h1>
         <p>ফাইল: ${escapeHtml(job.original_filename)}</p>
       </div>
       <div class="complete">স্ট্যাটাস: সম্পন্ন</div>

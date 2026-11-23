@@ -182,8 +182,7 @@ export default function CourseEnrolledStudents({
         <div className="flex flex-wrap items-center gap-2">
           {canManage ? (
             <BulkEnrollmentImport
-              courseId={courseId}
-              courseTitle={courseTitle}
+              target={{ kind: "course", id: courseId, title: courseTitle }}
               onCompleted={() => void refetch()}
             />
           ) : null}

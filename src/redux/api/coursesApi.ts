@@ -238,10 +238,18 @@ export type BulkEnrollmentIssue = {
   detail: string;
 };
 
+/** What a CSV/manual import enrolls students into: a course or an exam batch. */
+export type BulkEnrollmentTarget = { course: number } | { exam_batch: number };
+
 export type BulkEnrollmentJob = {
   id: number;
-  course: number;
-  course_title: string;
+  /** Exactly one of `course` / `exam_batch` is set. */
+  course: number | null;
+  course_title: string | null;
+  exam_batch?: number | null;
+  exam_batch_title?: string | null;
+  /** The course's or the exam batch's title. */
+  target_title?: string;
   uploaded_by_email: string | null;
   original_filename: string;
   status: "draft" | "queued" | "processing" | "completed" | "cancelled";
@@ -369,8 +377,8 @@ export const coursesApi = baseApi.injectEndpoints({
         { type: "Enrollments", id: courseId },
       ],
     }),
-    getBulkEnrollmentJobs: builder.query<Paginated<BulkEnrollmentJob>, number>({
-      query: (course) => ({ url: "admin/bulk-enrollments/", params: { course } }),
+    getBulkEnrollmentJobs: builder.query<Paginated<BulkEnrollmentJob>, BulkEnrollmentTarget>({
+      query: (target) => ({ url: "admin/bulk-enrollments/", params: target }),
       providesTags: [{ type: "BulkEnrollments", id: "LIST" }],
     }),
     getBulkEnrollmentJob: builder.query<BulkEnrollmentJob, number>({

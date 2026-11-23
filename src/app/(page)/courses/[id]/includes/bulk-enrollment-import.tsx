@@ -26,6 +26,7 @@ import {
 } from "@/redux/api/coursesApi";
 import { extractErrorMessage } from "@/lib/api-error";
 import { usePermissions } from "@/hooks/use-permissions";
+import { useAppDispatch } from "@/redux/hooks";
 import { exportBulkEnrollmentReportPdf } from "./bulk-enrollment-report-pdf";
 
 const SAMPLE = `name,email,phone,password
@@ -134,15 +135,20 @@ function issueText(issue: BulkEnrollmentJob["issues"][number]) {
   return `ভর্তি সফল, কিন্তু SMS যায়নি। ${reason ?? "SMS gateway অনুরোধটি গ্রহণ করেনি"}${code ? ` (কোড ${code})` : ""}`;
 }
 
+/** Where the imported students are enrolled. Also used by the exam-batch page. */
+export type BulkEnrollmentImportTarget =
+  | { kind: "course"; id: number; title: string }
+  | { kind: "exam_batch"; id: number; title: string; isPublished: boolean };
+
 export default function BulkEnrollmentImport({
-  courseId,
-  courseTitle,
+  target,
   onCompleted,
 }: {
-  courseId: number;
-  courseTitle: string;
+  target: BulkEnrollmentImportTarget;
   onCompleted: () => void;
 }) {
+  const isBatch = target.kind === "exam_batch";
+  const targetParam = isBatch ? { exam_batch: target.id } : { course: target.id };
   const inputRef = useRef<HTMLInputElement>(null);
   const refreshedJobId = useRef<number | null>(null);
   const { isAdmin } = usePermissions();
@@ -158,7 +164,7 @@ export default function BulkEnrollmentImport({
   const [cancelJob, { isLoading: isCancelling }] = useCancelBulkEnrollmentMutation();
   const [retryMessages, { isLoading: isRetrying }] = useRetryBulkEnrollmentMessagesMutation();
   const [downloadReport, { isLoading: isDownloading }] = useDownloadBulkEnrollmentReportMutation();
-  const { data: jobs } = useGetBulkEnrollmentJobsQuery(courseId, {
+  const { data: jobs } = useGetBulkEnrollmentJobsQuery(targetParam, {
     skip: !isAdmin,
     refetchOnMountOrArgChange: true,
   });
@@ -185,6 +191,18 @@ export default function BulkEnrollmentImport({
     onCompleted();
   }, [current?.id, current?.status, onCompleted]);
 
+  // The job list is only refetched by upload/start/cancel, so a job the worker
+  // finished stayed "queued" in it: the "সর্বশেষ ভর্তি" badge went stale and the
+  // next "শিক্ষার্থী যোগ করুন" reopened the finished job instead of a blank form.
+  // When polling shows the job finished, refresh the list too.
+  const dispatch = useAppDispatch();
+  const listedStatus = jobs?.results.find((job) => job.id === liveJob?.id)?.status;
+  const liveStatus = liveJob?.status;
+  useEffect(() => {
+    if (!liveStatus || !listedStatus || liveStatus === listedStatus || ACTIVE.has(liveStatus)) return;
+    dispatch(coursesApi.util.invalidateTags([{ type: "BulkEnrollments", id: "LIST" }]));
+  }, [dispatch, liveStatus, listedStatus]);
+
   if (!isAdmin) return null;
   const latest = jobs?.results[0];
 
@@ -192,7 +210,7 @@ export default function BulkEnrollmentImport({
     setError(null);
     setPreview(null);
     const form = new FormData();
-    form.append("course", String(courseId));
+    form.append(isBatch ? "exam_batch" : "course", String(target.id));
     try {
       const normalizedFile = await normalizeCsvFile(file);
       form.append("file", normalizedFile);
@@ -298,7 +316,7 @@ export default function BulkEnrollmentImport({
   const sample = () => {
     downloadBlob(
       new Blob([String.fromCharCode(0xfeff) + SAMPLE], { type: "text/csv;charset=utf-8" }),
-      "course-students-sample.csv"
+      isBatch ? "exam-batch-students-sample.csv" : "course-students-sample.csv"
     );
   };
 
@@ -342,7 +360,9 @@ export default function BulkEnrollmentImport({
             <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
               <div>
                 <h3 className="font-bold text-blue-50">শিক্ষার্থী ভর্তি</h3>
-                <p className="mt-0.5 text-xs text-slate-400">কোর্স: {courseTitle}</p>
+                <p className="mt-0.5 text-xs text-slate-400">
+                  {isBatch ? "পরীক্ষা ব্যাচ" : "কোর্স"}: {target.title}
+                </p>
               </div>
               <button type="button" onClick={() => setOpen(false)} className="grid size-9 place-items-center rounded-xl bg-white/5 text-slate-400 hover:bg-white/10">
                 <X size={17} />
@@ -350,6 +370,12 @@ export default function BulkEnrollmentImport({
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto p-6">
+              {target.kind === "exam_batch" && !target.isPublished ? (
+                <p className="mb-5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-200">
+                  <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+                  ব্যাচটি এখনো ড্রাফট। যোগ করা শিক্ষার্থীরা SMS পাবে, কিন্তু ব্যাচ প্রকাশ না করা পর্যন্ত ওয়েবসাইটে ব্যাচটি দেখতে পাবে না।
+                </p>
+              ) : null}
               {!current && !isUploading ? (
                 <div className="mb-6 grid grid-cols-2 gap-1 rounded-lg bg-slate-950/70 p-1" role="tablist" aria-label="শিক্ষার্থী যোগ করার পদ্ধতি">
                   <button

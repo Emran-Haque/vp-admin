@@ -17,12 +17,15 @@ import {
   Users,
 } from "lucide-react";
 import {
+  examsApi,
   useGetExamBatchQuery,
   useGetExamBatchEnrollmentsQuery,
   useDeleteExamMutation,
   type ExamBatch,
   type ExamBatchExam,
 } from "@/redux/api/examsApi";
+import { useAppDispatch } from "@/redux/hooks";
+import BulkEnrollmentImport from "@/app/(page)/courses/[id]/includes/bulk-enrollment-import";
 import { PageLoader } from "@/components/loaders";
 import ErrorState from "@/components/error-state";
 import AdminDeleteButton from "@/components/admin-delete-button";
@@ -65,6 +68,7 @@ export default function BatchManageView({
   initialShowJoinRequests?: boolean;
 }) {
   const { data: batch, isLoading, isError, error, refetch } = useGetExamBatchQuery(batchId);
+  const dispatch = useAppDispatch();
   const [deleteExam] = useDeleteExamMutation();
   const [showAdd, setShowAdd] = useState(false);
   const [showStudents, setShowStudents] = useState(false);
@@ -95,6 +99,13 @@ export default function BatchManageView({
     // invalidates the exam list, so refetch this batch to update the routine.
     await deleteExam(item.exam).unwrap();
     void refetch();
+  };
+
+  // A finished CSV/manual import: refresh the student count and list, and show it.
+  const onStudentsAdded = () => {
+    void refetch();
+    dispatch(examsApi.util.invalidateTags([{ type: "ExamBatches", id: `enrollments-${batchId}` }]));
+    setShowStudents(true);
   };
 
   return (
@@ -128,6 +139,10 @@ export default function BatchManageView({
             <button type="button" onClick={() => setShowJoinRequests((s) => !s)} className="inline-flex h-11 items-center gap-2 rounded-xl border border-cyan-500/30 px-4 text-sm font-bold text-cyan-100 hover:bg-white/5">
               <UserPlus size={16} /> জয়েন রিকোয়েস্ট
             </button>
+            <BulkEnrollmentImport
+              target={{ kind: "exam_batch", id: batch.id, title: batch.title, isPublished: batch.is_published }}
+              onCompleted={onStudentsAdded}
+            />
             <button type="button" onClick={() => setShowStudents((s) => !s)} className="inline-flex h-11 items-center gap-2 rounded-xl border border-cyan-500/30 px-4 text-sm font-bold text-cyan-100 hover:bg-white/5">
               <Users size={16} /> শিক্ষার্থী
             </button>
