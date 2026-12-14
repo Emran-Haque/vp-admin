@@ -369,6 +369,12 @@ export const coursesApi = baseApi.injectEndpoints({
         responseHandler: (response) => response.text(),
       }),
     }),
+    downloadCourseEnrollmentXlsx: builder.mutation<ArrayBuffer, number>({
+      query: (id) => ({
+        url: `admin/courses/${id}/enrollments/export/?download=xlsx`,
+        responseHandler: (response) => response.arrayBuffer(),
+      }),
+    }),
     /** Block (নিষ্ক্রিয়), unblock, remove from, or restore to one course. */
     updateEnrollmentStatus: builder.mutation<
       Enrollment,
@@ -484,6 +490,7 @@ export const {
   usePublishCourseMutation,
   useGetCourseEnrollmentsQuery,
   useDownloadCourseEnrollmentCsvMutation,
+  useDownloadCourseEnrollmentXlsxMutation,
   useUpdateEnrollmentVerificationMutation,
   useUpdateEnrollmentStatusMutation,
   useGetBulkEnrollmentJobsQuery,

@@ -805,6 +805,12 @@ export const examsApi = baseApi.injectEndpoints({
         responseHandler: (response) => response.text(),
       }),
     }),
+    downloadExamBatchEnrollmentXlsx: builder.mutation<ArrayBuffer, number>({
+      query: (id) => ({
+        url: `admin/exam-batches/${id}/enrollments/export/?download=xlsx`,
+        responseHandler: (response) => response.arrayBuffer(),
+      }),
+    }),
     updateExamBatchEnrollmentStatus: builder.mutation<
       ExamBatchEnrollment,
       { batchId: number; enrollmentId: number; action: ExamBatchEnrollmentAction }
@@ -865,6 +871,7 @@ export const {
   useImportRoutineMutation,
   useGetExamBatchEnrollmentsQuery,
   useDownloadExamBatchEnrollmentCsvMutation,
+  useDownloadExamBatchEnrollmentXlsxMutation,
   useUpdateExamBatchEnrollmentStatusMutation,
   useGetBatchJoinRequestsQuery,
   useUpdateJoinRequestMutation,
