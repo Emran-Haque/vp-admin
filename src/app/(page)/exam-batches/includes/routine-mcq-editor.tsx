@@ -63,6 +63,7 @@ export default function RoutineMcqEditor({
         options: [q.option_a, q.option_b, q.option_c, q.option_d],
         correctIndex: (["A", "B", "C", "D"] as const).indexOf(q.correct_option),
         explanation: q.explanation,
+        optionalSubject: q.optional_subject ?? "",
         marks: normalizeMarks(q.marks),
       })),
     );
@@ -91,6 +92,7 @@ export default function RoutineMcqEditor({
         option_d: q.options[3] ?? "",
         correct_option: optionLetters[q.correctIndex ?? 0],
         explanation: q.explanation,
+        optional_subject: exam?.optional_enabled ? (q.optionalSubject ?? "") : "",
         // Blank means "use this exam's default" — resolved server-side.
         ...(q.marks.trim() ? { marks: q.marks.trim() } : {}),
         order: i + 1,
@@ -209,6 +211,7 @@ export default function RoutineMcqEditor({
       <section className="rounded-3xl border border-slate-800 bg-slate-900 p-6">
         <StepQuestions
           questions={questions}
+          optionalSubjects={exam?.optional_enabled ? exam.optional_subjects : []}
           defaultMarks={normalizeMarks(exam?.marks_per_question) || "1"}
           onChange={setQuestions}
         />

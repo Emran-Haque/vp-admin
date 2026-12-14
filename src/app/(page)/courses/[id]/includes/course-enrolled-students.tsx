@@ -33,6 +33,7 @@ import { statusOf, studentStatusStyles } from "@/lib/student-status";
 import ConfirmActionDialog from "@/components/confirm-action-dialog";
 import StudentDetailModal from "../../../students/includes/student-detail-modal";
 import BulkEnrollmentImport from "./bulk-enrollment-import";
+import EnrollmentCsvDownloadButton from "@/components/enrollment-csv-download-button";
 
 const TABS: { value: EnrollmentTab; label: string; countKey: "enrolled" | "suspended" | "removed" }[] = [
   { value: "", label: "সব ভর্তি", countKey: "enrolled" },
@@ -180,6 +181,7 @@ export default function CourseEnrolledStudents({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <EnrollmentCsvDownloadButton kind="course" id={courseId} />
           {canManage ? (
             <BulkEnrollmentImport
               target={{ kind: "course", id: courseId, title: courseTitle }}
@@ -198,6 +200,8 @@ export default function CourseEnrolledStudents({
           </label>
         </div>
       </div>
+
+      <p className="mt-2 text-xs text-slate-500">CSV-তে বর্তমানে ভর্তি সবাই থাকবে। Password কলামের মান নতুন import password; এটি শিক্ষার্থীর বর্তমান login password নয়।</p>
 
       <div className="mt-5 flex flex-wrap gap-2">
         {TABS.map((option) => (

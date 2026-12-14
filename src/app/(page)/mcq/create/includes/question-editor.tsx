@@ -10,6 +10,7 @@ type Props = {
   /** The exam's default mark, shown as the placeholder when this question
    *  carries no override of its own. */
   defaultMarks: string;
+  optionalSubjects?: string[];
   onChange: (question: Question) => void;
   onDelete: () => void;
 };
@@ -18,6 +19,7 @@ export default function QuestionEditor({
   question,
   index,
   defaultMarks,
+  optionalSubjects = [],
   onChange,
   onDelete,
 }: Props) {
@@ -91,6 +93,19 @@ export default function QuestionEditor({
       </div>
 
       <div className="pt-6">
+        {optionalSubjects.length > 0 && (
+          <label className="mb-5 block text-sm font-medium text-blue-50">
+            প্রশ্নের অংশ
+            <select
+              value={question.optionalSubject ?? ""}
+              onChange={(event) => onChange({ ...question, optionalSubject: event.target.value })}
+              className="mt-2 block w-full rounded-xl border border-slate-700 bg-gray-800 px-4 py-3 text-blue-50"
+            >
+              <option value="">সবার জন্য (Common)</option>
+              {optionalSubjects.map((subject) => <option key={subject} value={subject}>{subject} (Optional)</option>)}
+            </select>
+          </label>
+        )}
         <label className="block pb-2 text-base font-medium text-blue-50">
           প্রশ্ন<span className="text-red-600">*</span>
         </label>

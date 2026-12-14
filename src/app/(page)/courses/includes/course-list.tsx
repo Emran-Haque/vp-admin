@@ -169,6 +169,9 @@ export default function CourseList() {
               </p>
 
               <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-400">
+                {(course.unit_names?.length ? course.unit_names : ["Unit নির্ধারিত নয়"]).map((unit) => (
+                  <span key={unit} className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-cyan-100">{unit}</span>
+                ))}
                 <span className="rounded-full border border-slate-800 bg-gray-900/60 px-3 py-1.5">
                   {course.level || "লেভেল নেই"}
                 </span>

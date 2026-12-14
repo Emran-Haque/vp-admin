@@ -33,10 +33,17 @@ export type BasicInfo = {
   fullDescription: string;
   whyNeeded: string;
   category: string;
+  unitIds: number[];
+  optionalEnabled: boolean;
+  optionalSubjects: string[];
+  optionalCommonMarks: string;
+  optionalChoiceMarks: string;
   level: string;
   price: string;
   discountAmount: string;
   isFree: boolean;
+  accessGrantsEnabled: boolean;
+  accessTargets: { type: "course" | "exam_batch"; id: number }[];
   verificationRequired: boolean;
   duration: string;
   batchStartDate: string;

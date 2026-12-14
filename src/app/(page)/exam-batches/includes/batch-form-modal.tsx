@@ -10,6 +10,9 @@ import {
 } from "@/redux/api/examsApi";
 import { extractErrorMessage } from "@/lib/api-error";
 import RichTextEditor from "@/components/rich-text-editor";
+import Link from "next/link";
+import { usePermissions } from "@/hooks/use-permissions";
+import { useGetUnitsQuery } from "@/redux/api/unitsApi";
 import IncludesEditor from "@/components/includes-editor";
 import { draftsFromIncludes, serializeIncludes, type IncludeDraft } from "@/lib/rich-text";
 import { discountAmountFromLegacy, formatBanglaMoney, offerPreview, originalPriceFromOffer } from "@/lib/offer-pricing";
@@ -30,6 +33,11 @@ function resolveMediaUrl(value: string | null) {
 }
 
 type BatchForm = {
+  unit_ids: number[];
+  optional_enabled: boolean;
+  optional_subjects: string[];
+  optional_common_marks: string;
+  optional_choice_marks: string;
   title: string;
   short_description: string;
   description: string;
@@ -45,6 +53,11 @@ type BatchForm = {
 };
 
 const emptyForm: BatchForm = {
+  unit_ids: [],
+  optional_enabled: false,
+  optional_subjects: [],
+  optional_common_marks: "80",
+  optional_choice_marks: "20",
   title: "",
   short_description: "",
   description: "",
@@ -62,6 +75,11 @@ const emptyForm: BatchForm = {
 
 function formFromBatch(batch: ExamBatch): BatchForm {
   return {
+    unit_ids: batch.units ?? [],
+    optional_enabled: batch.optional_enabled ?? false,
+    optional_subjects: batch.optional_subjects ?? [],
+    optional_common_marks: batch.optional_common_marks ?? "80",
+    optional_choice_marks: batch.optional_choice_marks ?? "20",
     title: batch.title,
     short_description: batch.short_description || "",
     description: batch.description || "",
@@ -104,6 +122,9 @@ export default function BatchFormModal({
   const [form, setForm] = useState<BatchForm>(
     batch ? formFromBatch(batch) : { ...emptyForm, is_free: startFree },
   );
+  const { isAdmin } = usePermissions();
+  const { data: units = [] } = useGetUnitsQuery();
+  const [newOptionalSubject, setNewOptionalSubject] = useState("");
   const [thumbnail, setThumbnail] = useState<File | null>(null);
   const [videoThumbnail, setVideoThumbnail] = useState<File | null>(null);
   const [includes, setIncludes] = useState<IncludeDraft[]>(() => draftsFromIncludes(batch?.includes));
@@ -140,6 +161,11 @@ export default function BatchFormModal({
         // Multipart when either image is picked — JSON cannot carry a file.
         const fd = new FormData();
         fd.append("title", form.title);
+        fd.append("unit_ids", JSON.stringify(form.unit_ids));
+        fd.append("optional_enabled", String(form.optional_enabled));
+        fd.append("optional_subjects", JSON.stringify(form.optional_subjects));
+        fd.append("optional_common_marks", form.optional_common_marks);
+        fd.append("optional_choice_marks", form.optional_choice_marks);
         fd.append("short_description", form.short_description);
         fd.append("description", form.description);
         fd.append("promo_video_url", form.promo_video_url);
@@ -210,6 +236,29 @@ export default function BatchFormModal({
               <p className="text-xs text-red-400">{error}</p>
             </div>
           ) : null}
+
+          <div className="rounded-xl border border-slate-800 p-4 text-blue-50">
+            <div className="mb-2 flex items-center justify-between"><p className="text-sm font-bold">Unit</p>{isAdmin && <Link href="/units" className="text-xs text-blue-300">Unit Management</Link>}</div>
+            <div className="flex flex-wrap gap-2">
+              {units.filter((unit) => unit.is_active || form.unit_ids.includes(unit.id)).map((unit) => (
+                <label key={unit.id} className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm">
+                  <input type="checkbox" checked={form.unit_ids.includes(unit.id)} onChange={(event) => set("unit_ids", event.target.checked ? [...form.unit_ids, unit.id] : form.unit_ids.filter((id) => id !== unit.id))} />
+                  {unit.name}
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-800 p-4 text-blue-50">
+            <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={form.optional_enabled} onChange={(event) => set("optional_enabled", event.target.checked)} />Optional</label>
+            {form.optional_enabled && <div className="mt-3 space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-xs">Common নম্বর<input className={fieldClass} type="number" min="0.01" step="0.01" value={form.optional_common_marks} onChange={(event) => set("optional_common_marks", event.target.value)} /></label>
+                <label className="text-xs">Optional নম্বর<input className={fieldClass} type="number" min="0.01" step="0.01" value={form.optional_choice_marks} onChange={(event) => set("optional_choice_marks", event.target.value)} /></label>
+              </div>
+              <div className="flex gap-2"><input className={fieldClass} value={newOptionalSubject} onChange={(event) => setNewOptionalSubject(event.target.value)} placeholder="Optional বিষয়" /><button type="button" className="rounded-lg bg-blue-600 px-3" onClick={() => { const name = newOptionalSubject.trim(); if (name && !form.optional_subjects.some((subject) => subject.toLowerCase() === name.toLowerCase())) set("optional_subjects", [...form.optional_subjects, name]); setNewOptionalSubject(""); }}>যোগ</button></div>
+              <div className="flex flex-wrap gap-2">{form.optional_subjects.map((subject) => <button type="button" key={subject} className="rounded-full bg-slate-700 px-3 py-1 text-xs" onClick={() => set("optional_subjects", form.optional_subjects.filter((item) => item !== subject))}>{subject} ×</button>)}</div>
+            </div>}
+          </div>
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-slate-400">কভার ছবি</label>

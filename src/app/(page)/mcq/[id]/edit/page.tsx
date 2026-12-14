@@ -8,7 +8,7 @@ import StepBasicInfo from "../../create/includes/step-basic-info";
 import StepQuestions from "../../create/includes/step-questions";
 import StepReview from "../../create/includes/step-review";
 import ExamSummary from "../../create/includes/exam-summary";
-import { normalizeMarks, tallyMarks } from "../../create/includes/marks";
+import { normalizeMarks, tallyExamPaper } from "../../create/includes/marks";
 import TipsBox from "../../create/includes/tips-box";
 import EditWizardFooter from "./includes/edit-wizard-footer";
 import {
@@ -98,6 +98,10 @@ export default function Page() {
     const subjectName = courseSubjectsData?.results.find((s) => s.id === exam.subject)?.name ?? "";
 
     setBasicInfo({
+      optionalEnabled: exam.optional_enabled ?? false,
+      optionalSubjects: exam.optional_subjects ?? [],
+      optionalCommonMarks: exam.optional_common_marks ?? "80",
+      optionalChoiceMarks: exam.optional_choice_marks ?? "20",
       name: exam.title,
       // Batch/routine exams have no course — keep it empty rather than "null".
       course: exam.course != null ? String(exam.course) : "",
@@ -130,6 +134,7 @@ export default function Page() {
       options: [q.option_a, q.option_b, q.option_c, q.option_d],
       correctIndex: ["A", "B", "C", "D"].indexOf(q.correct_option),
       explanation: q.explanation,
+      optionalSubject: q.optional_subject ?? "",
       marks: normalizeMarks(q.marks),
     }));
     setQuestions(loadedQuestions);
@@ -208,6 +213,10 @@ export default function Page() {
         id: examId,
         data: {
           title: basicInfo.name,
+          optional_enabled: basicInfo.optionalEnabled,
+          optional_subjects: basicInfo.optionalSubjects,
+          optional_common_marks: basicInfo.optionalCommonMarks,
+          optional_choice_marks: basicInfo.optionalChoiceMarks,
           subject: basicInfo.subject ? Number(basicInfo.subject) : null,
           instructions: basicInfo.description,
           duration_minutes: durationMinutes,
@@ -263,6 +272,7 @@ export default function Page() {
         option_d: q.options[3] ?? "",
         correct_option: correctOption,
         explanation: q.explanation,
+        optional_subject: basicInfo.optionalEnabled ? (q.optionalSubject ?? "") : "",
         // Blank only happens on a brand-new question the admin left alone —
         // omitting it lets the server apply the exam default.
         ...(q.marks.trim() ? { marks: q.marks.trim() } : {}),
@@ -374,7 +384,7 @@ export default function Page() {
     );
   }
 
-  const marksTally = tallyMarks(questions, basicInfo.marksPerQuestion || "1");
+  const marksTally = tallyExamPaper(questions, basicInfo);
   const regradeAttemptCount = attemptsData?.count ?? 0;
   const regradeMessage = regradeAttemptCount > 0
     ? `এই পরীক্ষায় ইতিমধ্যে ${regradeAttemptCount} জন পরীক্ষা দিয়েছে বা শুরু করেছে। সেভ করলে তাদের রেজাল্ট আর লিডারবোর্ড আবার ক্যালকুলেট হবে।`
@@ -462,6 +472,7 @@ export default function Page() {
           {step === 2 && (
             <StepQuestions
               questions={questions}
+              optionalSubjects={basicInfo.optionalEnabled ? basicInfo.optionalSubjects : []}
               defaultMarks={basicInfo.marksPerQuestion || "1"}
               onChange={setQuestions}
             />
@@ -472,7 +483,7 @@ export default function Page() {
         <div className="flex flex-col gap-6">
           <ExamSummary
             value={basicInfo}
-            questionCount={questions.length}
+            questionCount={marksTally.questionCount}
             totalMarks={marksTally.total}
             marksSummary={marksTally.summary}
           />

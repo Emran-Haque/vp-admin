@@ -1,4 +1,4 @@
-import type { Question } from "./types";
+import type { ExamBasicInfo, Question } from "./types";
 
 /**
  * What a paper is actually worth, given that a question's `marks` may be blank.
@@ -35,6 +35,13 @@ export function tallyMarks(questions: Question[], defaultMarks: string): MarksTa
           .join(" + ")
       : "",
   };
+}
+
+export function tallyExamPaper(questions: Question[], info: ExamBasicInfo) {
+  const selected = info.optionalEnabled
+    ? questions.filter((question) => !question.optionalSubject || question.optionalSubject === info.optionalSubjects[0])
+    : questions;
+  return { ...tallyMarks(selected, info.marksPerQuestion || "1"), questionCount: selected.length };
 }
 
 /** Re-exported so the wizard keeps one import for everything marks-related. */

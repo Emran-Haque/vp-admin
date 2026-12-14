@@ -33,6 +33,7 @@ import ConfirmActionDialog from "@/components/confirm-action-dialog";
 import { extractErrorMessage } from "@/lib/api-error";
 import { useAppDispatch } from "@/redux/hooks";
 import BulkEnrollmentImport from "@/app/(page)/courses/[id]/includes/bulk-enrollment-import";
+import EnrollmentCsvDownloadButton from "@/components/enrollment-csv-download-button";
 import { PageLoader } from "@/components/loaders";
 import ErrorState from "@/components/error-state";
 import AdminDeleteButton from "@/components/admin-delete-button";
@@ -150,6 +151,7 @@ export default function BatchManageView({
               target={{ kind: "exam_batch", id: batch.id, title: batch.title, isPublished: batch.is_published }}
               onCompleted={onStudentsAdded}
             />
+            <EnrollmentCsvDownloadButton kind="exam_batch" id={batchId} />
             <button type="button" onClick={() => setShowStudents((s) => !s)} className="inline-flex h-11 items-center gap-2 rounded-xl border border-cyan-500/30 px-4 text-sm font-bold text-cyan-100 hover:bg-white/5">
               <Users size={16} /> শিক্ষার্থী
             </button>
@@ -158,6 +160,7 @@ export default function BatchManageView({
             </button>
           </div>
         </div>
+        <p className="px-6 pb-4 text-xs text-slate-500">শিক্ষার্থী CSV-তে বর্তমানে ভর্তি সবাই থাকবে। Password কলামের মান নতুন import password; বর্তমান login password নয়।</p>
       </section>
 
       {showJoinRequests ? <JoinRequestsPanel batchId={batchId} /> : null}

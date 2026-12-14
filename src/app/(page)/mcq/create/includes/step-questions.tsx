@@ -11,6 +11,7 @@ import type { Question } from "./types";
 
 type Props = {
   questions: Question[];
+  optionalSubjects?: string[];
   /** The exam's default mark — what a question with no override is worth. */
   defaultMarks?: string;
   onChange: (questions: Question[]) => void;
@@ -31,6 +32,7 @@ const createQuestion = (): Question => ({
 
 export default function StepQuestions({
   questions,
+  optionalSubjects = [],
   defaultMarks = "1",
   onChange,
 }: Props) {
@@ -151,6 +153,7 @@ export default function StepQuestions({
             question={selected}
             index={selectedIndex}
             defaultMarks={defaultMarks}
+            optionalSubjects={optionalSubjects}
             onChange={updateQuestion}
             onDelete={() => deleteQuestion(selected.id)}
           />

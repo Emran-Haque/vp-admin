@@ -45,6 +45,11 @@ export default function StepReview({ basicInfo, questions, published, isPublishi
 
   return (
     <div className="flex flex-col gap-6">
+      {basicInfo.optionalEnabled && (
+        <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-4 text-sm text-cyan-100">
+          শিক্ষার্থী Common {basicInfo.optionalCommonMarks} নম্বর এবং একটি Optional {basicInfo.optionalChoiceMarks} নম্বরের প্রশ্ন পাবে। নিচে সব বিষয়ের প্রশ্নব্যাংক দেখা যাচ্ছে।
+        </div>
+      )}
       {isPublishing && (
         <p className="rounded-2xl border border-slate-800 bg-slate-900 p-4 text-center text-sm text-slate-400">
           পাবলিশ হচ্ছে…
@@ -154,7 +159,9 @@ export default function StepReview({ basicInfo, questions, published, isPublishi
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-gray-800 text-xs font-bold text-slate-400">
                   {index + 1}
                 </span>
-                <p className="text-base font-semibold text-blue-50">{question.text || "—"}</p>
+                <div><p className="text-base font-semibold text-blue-50">{question.text || "—"}</p>
+                  {basicInfo.optionalEnabled && <span className="mt-1 inline-block rounded-full bg-cyan-500/10 px-2 py-0.5 text-xs text-cyan-200">{question.optionalSubject || "Common"}</span>}
+                </div>
               </div>
 
               <div className="mt-3 grid grid-cols-1 gap-2 pl-10 sm:grid-cols-2">

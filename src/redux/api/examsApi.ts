@@ -26,6 +26,10 @@ export type Exam = {
   /** Other courses this paper is linked into (see linkingApi). Empty = not linked. */
   linked_courses?: { exam: number; course: number; course_title: string }[];
   title: string;
+  optional_enabled: boolean;
+  optional_subjects: string[];
+  optional_common_marks: string;
+  optional_choice_marks: string;
   slug: string;
   subject: number | null;
   instructions: string;
@@ -188,6 +192,7 @@ export type ExamQuestion = {
   option_d: string;
   correct_option: "A" | "B" | "C" | "D";
   explanation: string;
+  optional_subject?: string;
   /** What this question alone is worth. Omit on write to take the exam default. */
   marks: string;
   order: number;
@@ -358,6 +363,7 @@ export type ExamBatchExam = {
 };
 
 export type RoutineImportQuestion = {
+  optional_subject?: string;
   question_text: string;
   option_a: string;
   option_b: string;
@@ -370,6 +376,7 @@ export type RoutineImportQuestion = {
 };
 
 export type RoutineImportExam = {
+  optional_enabled?: boolean;
   title: string;
   subject_label?: string;
   exam_date?: string | null;
@@ -388,6 +395,12 @@ export type RoutineImportExam = {
 export type ExamBatch = {
   id: number;
   title: string;
+  units: number[];
+  unit_names: string[];
+  optional_enabled: boolean;
+  optional_subjects: string[];
+  optional_common_marks: string;
+  optional_choice_marks: string;
   slug: string;
   description: string;
   short_description: string;
@@ -428,7 +441,7 @@ export type ExamBatchInput = Partial<
     | "routine_note"
     | "includes_title"
   >
-> & { title: string; includes?: IncludePayloadItem[] };
+> & { title: string; includes?: IncludePayloadItem[]; unit_ids?: number[]; optional_enabled?: boolean; optional_subjects?: string[]; optional_common_marks?: string; optional_choice_marks?: string };
 
 export type ExamBatchJoinRequest = {
   id: number;
@@ -786,6 +799,12 @@ export const examsApi = baseApi.injectEndpoints({
       query: (id) => `admin/exam-batches/${id}/enrollments/`,
       providesTags: (_result, _error, id) => [{ type: "ExamBatches", id: `enrollments-${id}` }],
     }),
+    downloadExamBatchEnrollmentCsv: builder.mutation<string, number>({
+      query: (id) => ({
+        url: `admin/exam-batches/${id}/enrollments/export/`,
+        responseHandler: (response) => response.text(),
+      }),
+    }),
     updateExamBatchEnrollmentStatus: builder.mutation<
       ExamBatchEnrollment,
       { batchId: number; enrollmentId: number; action: ExamBatchEnrollmentAction }
@@ -845,6 +864,7 @@ export const {
   useRemoveExamFromBatchMutation,
   useImportRoutineMutation,
   useGetExamBatchEnrollmentsQuery,
+  useDownloadExamBatchEnrollmentCsvMutation,
   useUpdateExamBatchEnrollmentStatusMutation,
   useGetBatchJoinRequestsQuery,
   useUpdateJoinRequestMutation,

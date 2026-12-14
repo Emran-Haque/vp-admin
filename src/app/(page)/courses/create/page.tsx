@@ -35,10 +35,17 @@ const emptyBasicInfo: BasicInfo = {
   fullDescription: "",
   whyNeeded: "",
   category: "",
+  unitIds: [],
+  optionalEnabled: false,
+  optionalSubjects: [],
+  optionalCommonMarks: "80",
+  optionalChoiceMarks: "20",
   level: "",
   price: "",
   discountAmount: "",
   isFree: false,
+  accessGrantsEnabled: false,
+  accessTargets: [],
   verificationRequired: false,
   duration: "",
   batchStartDate: "",
@@ -93,7 +100,7 @@ function CourseCreateFromUrl() {
 }
 
 function CourseCreateWizard({ initialMode }: { initialMode: BasicInfo["deliveryMode"] }) {
-  const { hasPermission } = usePermissions();
+  const { hasPermission, isAdmin } = usePermissions();
   const offlineOnly =
     hasPermission("can_manage_offline_batches") && !hasPermission("can_create_course");
   const [step, setStep] = useState<CourseWizardStep>(1);
@@ -154,6 +161,11 @@ function CourseCreateWizard({ initialMode }: { initialMode: BasicInfo["deliveryM
       setIsSubmitting(false);
       return false;
     }
+    if (isAdmin && !basicInfo.isFree && basicInfo.accessGrantsEnabled && !basicInfo.accessTargets.length) {
+      setSubmitError("অতিরিক্ত অ্যাক্সেস চালু থাকলে অন্তত একটি কোর্স বা পরীক্ষা ব্যাচ নির্বাচন করুন।");
+      setIsSubmitting(false);
+      return false;
+    }
 
     const formData = new FormData();
     formData.append("title", basicInfo.name);
@@ -170,6 +182,15 @@ function CourseCreateWizard({ initialMode }: { initialMode: BasicInfo["deliveryM
     formData.append("price", basicInfo.isFree ? "0" : String(pricing.salePrice));
     formData.append("discount_amount", basicInfo.isFree ? "0" : String(pricing.discountAmount));
     formData.append("is_free", String(basicInfo.isFree));
+    if (isAdmin) {
+      formData.append("unit_ids", JSON.stringify(basicInfo.unitIds));
+      formData.append("optional_enabled", String(basicInfo.optionalEnabled));
+      formData.append("optional_subjects", JSON.stringify(basicInfo.optionalSubjects));
+      formData.append("optional_common_marks", basicInfo.optionalCommonMarks);
+      formData.append("optional_choice_marks", basicInfo.optionalChoiceMarks);
+      formData.append("access_grants_enabled", String(basicInfo.isFree ? false : basicInfo.accessGrantsEnabled));
+      formData.append("access_targets", JSON.stringify(basicInfo.isFree ? [] : basicInfo.accessTargets));
+    }
     formData.append("verification_required", String(basicInfo.verificationRequired));
     formData.append("is_published", String(isPublished));
     formData.append("duration", basicInfo.duration);

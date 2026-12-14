@@ -6,7 +6,7 @@ import StepBasicInfo from "./includes/step-basic-info";
 import StepQuestions from "./includes/step-questions";
 import StepReview from "./includes/step-review";
 import ExamSummary from "./includes/exam-summary";
-import { tallyMarks } from "./includes/marks";
+import { tallyExamPaper } from "./includes/marks";
 import TipsBox from "./includes/tips-box";
 import WizardFooter from "./includes/wizard-footer";
 import {
@@ -21,6 +21,10 @@ import { extractErrorMessage } from "@/lib/api-error";
 import type { ExamBasicInfo, Question } from "./includes/types";
 
 const emptyBasicInfo: ExamBasicInfo = {
+  optionalEnabled: false,
+  optionalSubjects: [],
+  optionalCommonMarks: "80",
+  optionalChoiceMarks: "20",
   name: "",
   course: "",
   subject: "",
@@ -49,7 +53,7 @@ export default function Page() {
   const [basicInfo, setBasicInfo] = useState<ExamBasicInfo>(emptyBasicInfo);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [published, setPublished] = useState(false);
-  const marksTally = tallyMarks(questions, basicInfo.marksPerQuestion || "1");
+  const marksTally = tallyExamPaper(questions, basicInfo);
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
 
@@ -81,6 +85,10 @@ export default function Page() {
       exam = await createExam({
         course: Number(basicInfo.course),
         title: basicInfo.name,
+        optional_enabled: basicInfo.optionalEnabled,
+        optional_subjects: basicInfo.optionalSubjects,
+        optional_common_marks: basicInfo.optionalCommonMarks,
+        optional_choice_marks: basicInfo.optionalChoiceMarks,
         subject: basicInfo.subject ? Number(basicInfo.subject) : undefined,
         instructions: basicInfo.description,
         duration_minutes: durationMinutes,
@@ -118,6 +126,7 @@ export default function Page() {
             option_d: q.options[3] ?? "",
             correct_option: optionLetters[q.correctIndex ?? 0],
             explanation: q.explanation,
+            optional_subject: basicInfo.optionalEnabled ? (q.optionalSubject ?? "") : "",
             // Omitted when blank, so the server applies the exam default.
             ...(q.marks.trim() ? { marks: q.marks.trim() } : {}),
             order: i + 1,
@@ -189,6 +198,7 @@ export default function Page() {
           {step === 2 && (
             <StepQuestions
               questions={questions}
+              optionalSubjects={basicInfo.optionalEnabled ? basicInfo.optionalSubjects : []}
               defaultMarks={basicInfo.marksPerQuestion || "1"}
               onChange={setQuestions}
             />
@@ -208,7 +218,7 @@ export default function Page() {
           <div className="flex flex-col gap-6">
             <ExamSummary
             value={basicInfo}
-            questionCount={questions.length}
+            questionCount={marksTally.questionCount}
             totalMarks={marksTally.total}
             marksSummary={marksTally.summary}
           />

@@ -21,6 +21,14 @@ export type Course = {
   discount_amount: string;
   discount: string;
   is_free: boolean;
+  units: number[];
+  unit_names: string[];
+  optional_enabled: boolean;
+  optional_subjects: string[];
+  optional_common_marks: string;
+  optional_choice_marks: string;
+  access_grants_enabled: boolean;
+  access_targets: AccessTarget[];
   is_published: boolean;
   verification_required: boolean;
   enrollment_count: number;
@@ -60,6 +68,9 @@ export type Course = {
   contact_name?: string;
   contact_phone?: string;
 };
+
+export type AccessTarget = { type: "course" | "exam_batch"; id: number };
+export type AccessTargetOption = { id: number; title: string; is_published: boolean };
 
 export type CourseDeliveryMode = "online" | "offline";
 
@@ -276,6 +287,10 @@ export type BulkEnrollmentJob = {
 
 export const coursesApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    getAccessTargetOptions: builder.query<AccessTargetOption[], AccessTarget["type"]>({
+      query: (type) => ({ url: "admin/access-target-options/", params: { type } }),
+      providesTags: (_result, _error, type) => [type === "course" ? "Courses" : "ExamBatches"],
+    }),
     getCourses: builder.query<Paginated<Course>, CourseListParams | void>({
       query: (params) => ({ url: "admin/courses/", params: params ?? undefined }),
       providesTags: (result) =>
@@ -347,6 +362,12 @@ export const coursesApi = baseApi.injectEndpoints({
         },
       }),
       providesTags: (_result, _error, { id }) => [{ type: "Enrollments", id }],
+    }),
+    downloadCourseEnrollmentCsv: builder.mutation<string, number>({
+      query: (id) => ({
+        url: `admin/courses/${id}/enrollments/export/`,
+        responseHandler: (response) => response.text(),
+      }),
     }),
     /** Block (নিষ্ক্রিয়), unblock, remove from, or restore to one course. */
     updateEnrollmentStatus: builder.mutation<
@@ -452,6 +473,7 @@ export const coursesApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useGetAccessTargetOptionsQuery,
   useGetCoursesQuery,
   useGetCourseQuery,
   useGetCourseStudentPreviewQuery,
@@ -461,6 +483,7 @@ export const {
   useDeleteCourseMutation,
   usePublishCourseMutation,
   useGetCourseEnrollmentsQuery,
+  useDownloadCourseEnrollmentCsvMutation,
   useUpdateEnrollmentVerificationMutation,
   useUpdateEnrollmentStatusMutation,
   useGetBulkEnrollmentJobsQuery,

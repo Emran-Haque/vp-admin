@@ -65,6 +65,11 @@ function toBasicInfo(course: Course): BasicInfo {
     fullDescription: course.full_description,
     whyNeeded: course.why_needed,
     category: String(course.category),
+    unitIds: course.units ?? [],
+    optionalEnabled: course.optional_enabled ?? false,
+    optionalSubjects: course.optional_subjects ?? [],
+    optionalCommonMarks: course.optional_common_marks ?? "80",
+    optionalChoiceMarks: course.optional_choice_marks ?? "20",
     level: course.level,
     price: originalPriceFromOffer({
       price: course.price,
@@ -77,6 +82,8 @@ function toBasicInfo(course: Course): BasicInfo {
       discountAmount: course.discount_amount,
     }),
     isFree: course.is_free,
+    accessGrantsEnabled: course.access_grants_enabled ?? false,
+    accessTargets: (course.access_targets ?? []).map(({ type, id }) => ({ type, id })),
     verificationRequired: course.verification_required,
     duration: course.duration,
     batchStartDate: course.batch_start_date ?? "",
@@ -159,7 +166,7 @@ type OriginalMaterial = {
 export default function Page() {
   const params = useParams<{ id: string }>();
   const courseId = Number(params.id);
-  const { hasPermission } = usePermissions();
+  const { hasPermission, isAdmin } = usePermissions();
   const offlineOnly =
     hasPermission("can_manage_offline_batches") && !hasPermission("can_edit_course");
 
@@ -294,6 +301,11 @@ export default function Page() {
       setIsSaving(false);
       return;
     }
+    if (isAdmin && !basicInfo.isFree && basicInfo.accessGrantsEnabled && !basicInfo.accessTargets.length) {
+      setSaveError("অতিরিক্ত অ্যাক্সেস চালু থাকলে অন্তত একটি কোর্স বা পরীক্ষা ব্যাচ নির্বাচন করুন।");
+      setIsSaving(false);
+      return;
+    }
 
     const formData = new FormData();
     formData.append("title", basicInfo.name);
@@ -310,6 +322,15 @@ export default function Page() {
     formData.append("price", basicInfo.isFree ? "0" : String(pricing.salePrice));
     formData.append("discount_amount", basicInfo.isFree ? "0" : String(pricing.discountAmount));
     formData.append("is_free", String(basicInfo.isFree));
+    if (isAdmin) {
+      formData.append("unit_ids", JSON.stringify(basicInfo.unitIds));
+      formData.append("optional_enabled", String(basicInfo.optionalEnabled));
+      formData.append("optional_subjects", JSON.stringify(basicInfo.optionalSubjects));
+      formData.append("optional_common_marks", basicInfo.optionalCommonMarks);
+      formData.append("optional_choice_marks", basicInfo.optionalChoiceMarks);
+      formData.append("access_grants_enabled", String(basicInfo.isFree ? false : basicInfo.accessGrantsEnabled));
+      formData.append("access_targets", JSON.stringify(basicInfo.isFree ? [] : basicInfo.accessTargets));
+    }
     formData.append("verification_required", String(basicInfo.verificationRequired));
     formData.append("duration", basicInfo.duration);
     if (basicInfo.batchStartDate) formData.append("batch_start_date", basicInfo.batchStartDate);
@@ -664,6 +685,7 @@ export default function Page() {
             />
           ) : null}
           <StepBasicInfo
+            courseId={course.id}
             value={basicInfo}
             onChange={setBasicInfo}
             files={files}

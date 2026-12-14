@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AlertTriangle, CalendarClock, X } from "lucide-react";
-import { useImportRoutineMutation, type ExamBatch } from "@/redux/api/examsApi";
+import { useGetExamBatchQuery, useImportRoutineMutation, type ExamBatch } from "@/redux/api/examsApi";
 import { combineDateTime, localDateTimeToIso } from "@/lib/exam-datetime";
 import { extractErrorMessage } from "@/lib/api-error";
 
@@ -31,6 +31,8 @@ export default function AddRoutineExamModal({
   const [mark, setMark] = useState("1");
   const [numQuestions, setNumQuestions] = useState("30");
   const [negativeMark, setNegativeMark] = useState("0.25");
+  const [optionalEnabled, setOptionalEnabled] = useState(false);
+  const { data: batch } = useGetExamBatchQuery(batchId);
   const [error, setError] = useState<string | null>(null);
   const [importRoutine, { isLoading }] = useImportRoutineMutation();
 
@@ -44,6 +46,7 @@ export default function AddRoutineExamModal({
         exams: [
           {
             title: title.trim(),
+            optional_enabled: optionalEnabled,
             subject_label: subject.trim(),
             exam_date: date || null,
             start_time: date && startTime ? combineDateTime(date, startTime) ?? null : null,
@@ -90,6 +93,12 @@ export default function AddRoutineExamModal({
             <label className="mb-1.5 block text-xs font-semibold text-slate-400">বিষয়</label>
             <input className={fieldClass} placeholder="যেমন: পদার্থবিজ্ঞান" value={subject} onChange={(e) => setSubject(e.target.value)} />
           </div>
+          {batch?.optional_enabled && (
+            <label className="flex items-center gap-2 rounded-xl border border-slate-700 p-3 text-sm text-blue-50">
+              <input type="checkbox" checked={optionalEnabled} onChange={(event) => setOptionalEnabled(event.target.checked)} />
+              এই পরীক্ষায় Optional থাকবে ({batch.optional_common_marks} + {batch.optional_choice_marks} নম্বর)
+            </label>
+          )}
           <div className="grid grid-cols-2 gap-2 max-[520px]:grid-cols-1">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-400">তারিখ</label>

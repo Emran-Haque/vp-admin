@@ -4,6 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ImageSizeHint, { type ImageKind } from "@/components/image-size-hint";
 import { Upload, X, FileText, Image as ImageIcon, FolderCog } from "lucide-react";
 import { useGetCourseCategoriesQuery } from "@/redux/api/coursesApi";
+import { usePermissions } from "@/hooks/use-permissions";
+import IncludedAccessField from "./included-access-field";
+import UnitOptionalField from "./unit-optional-field";
 import type { BasicInfo, CourseFiles } from "./types";
 import ManageCourseCategoriesModal from "./manage-categories-modal";
 import AutoTextarea from "@/components/auto-textarea";
@@ -24,6 +27,7 @@ type Props = {
   onFilesChange: (files: CourseFiles) => void;
   existingFiles?: ExistingCourseFiles;
   lockDeliveryMode?: boolean;
+  courseId?: number;
 };
 
 const levels = [
@@ -213,7 +217,9 @@ export default function StepBasicInfo({
   onFilesChange,
   existingFiles,
   lockDeliveryMode = false,
+  courseId,
 }: Props) {
+  const { isAdmin } = usePermissions();
   const { data: categoriesData, isLoading: categoriesLoading } = useGetCourseCategoriesQuery();
   const categories = Array.isArray(categoriesData) ? categoriesData : categoriesData?.results ?? [];
   const [showCategoryModal, setShowCategoryModal] = useState(false);
@@ -229,6 +235,8 @@ export default function StepBasicInfo({
 
   return (
     <div className="flex flex-col gap-6">
+      {isAdmin && <IncludedAccessField value={value} onChange={onChange} courseId={courseId} />}
+      {isAdmin && <UnitOptionalField value={value} onChange={onChange} />}
       <section className="rounded-3xl border border-slate-800 bg-slate-900 p-7 shadow-[0px_8px_32px_-8px_rgba(0,0,0,0.40)]">
         <h2 className="text-xl font-bold leading-8 text-blue-50">মৌলিক তথ্য</h2>
 

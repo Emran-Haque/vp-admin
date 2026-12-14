@@ -1,6 +1,10 @@
 export type ExamStatus = "draft" | "scheduled" | "published";
 
 export type ExamBasicInfo = {
+  optionalEnabled: boolean;
+  optionalSubjects: string[];
+  optionalCommonMarks: string;
+  optionalChoiceMarks: string;
   name: string;
   course: string;
   /** CourseSubject id (as a string, for select binding) — must belong to `course`. */
@@ -35,6 +39,7 @@ export type ExamBasicInfo = {
 };
 
 export type Question = {
+  optionalSubject?: string;
   id: string;
   text: string;
   options: string[];
