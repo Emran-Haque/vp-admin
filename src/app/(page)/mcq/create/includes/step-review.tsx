@@ -14,11 +14,14 @@ type Props = {
   basicInfo: ExamBasicInfo;
   questions: Question[];
   published: boolean;
+  savedAsDraft?: boolean;
+  /** Created, but a later step failed: finish it on the edit page. */
+  unfinishedExamId?: number | null;
   isPublishing?: boolean;
   error?: string | null;
 };
 
-export default function StepReview({ basicInfo, questions, published, isPublishing, error }: Props) {
+export default function StepReview({ basicInfo, questions, published, savedAsDraft, unfinishedExamId, isPublishing, error }: Props) {
   const previewStats: { label: string; value: string }[] = [
     { label: "বিষয়", value: basicInfo.subjectName || "—" },
     { label: "সময়", value: basicInfo.duration ? `${basicInfo.duration} মিনিট` : "—" },
@@ -27,12 +30,12 @@ export default function StepReview({ basicInfo, questions, published, isPublishi
     { label: "নেগেটিভ", value: basicInfo.negativeMark || "0" },
   ];
 
-  if (published) {
+  if (published || savedAsDraft) {
     return (
       <section className="flex flex-col items-center gap-3 rounded-3xl border border-emerald-500/40 bg-emerald-500/10 p-10 text-center shadow-[0px_8px_32px_-8px_rgba(0,0,0,0.40)]">
         <CheckCircle2 size={48} className="text-emerald-500" />
-        <p className="text-xl font-bold text-blue-50">পরীক্ষাটি পাবলিশ হয়ে গেছে!</p>
-        <p className="text-sm text-slate-400">&quot;{basicInfo.name || "নতুন পরীক্ষা"}&quot; পাবলিশ হয়ে গেছে</p>
+        <p className="text-xl font-bold text-blue-50">{published ? "পরীক্ষাটি পাবলিশ হয়ে গেছে!" : "পরীক্ষাটি ড্রাফট হিসেবে সেভ হয়েছে"}</p>
+        <p className="text-sm text-slate-400">&quot;{basicInfo.name || "নতুন পরীক্ষা"}&quot; {published ? "এখন শিক্ষার্থীরা দেখতে পাবে।" : "শিক্ষার্থীরা এখনো দেখতে পাবে না। পাবলিশ করতে পরীক্ষাটি এডিট করে স্ট্যাটাস বদলে দিন।"}</p>
         <Link
           href="/mcq"
           className="mt-2 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-600 px-6 py-3 text-base font-semibold text-white"
@@ -52,14 +55,24 @@ export default function StepReview({ basicInfo, questions, published, isPublishi
       )}
       {isPublishing && (
         <p className="rounded-2xl border border-slate-800 bg-slate-900 p-4 text-center text-sm text-slate-400">
-          পাবলিশ হচ্ছে…
+          সেভ হচ্ছে…
         </p>
       )}
 
       {error && (
         <div className="flex items-start gap-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-5">
           <AlertTriangle size={20} className="mt-0.5 shrink-0 text-red-500" />
-          <p className="text-sm text-red-500">{error}</p>
+          <div className="text-sm text-red-500">
+            <p>{error}</p>
+            {unfinishedExamId && (
+              <p className="mt-2 text-slate-300">
+                পরীক্ষাটি তৈরি হয়ে গেছে, তাই নতুন করে বানাবেন না।{" "}
+                <Link href={`/mcq/${unfinishedExamId}/edit`} className="font-bold text-blue-400 underline">
+                  এডিট পেজে গিয়ে বাকিটা ঠিক করুন
+                </Link>
+              </p>
+            )}
+          </div>
         </div>
       )}
 

@@ -8,6 +8,8 @@ import type { ExamBasicInfo, ExamStatus } from "./types";
 type Props = {
   value: ExamBasicInfo;
   onChange: (value: ExamBasicInfo) => void;
+  /** Creating has its own draft and publish buttons, so only editing picks a status. */
+  showStatus?: boolean;
 };
 
 const statusOptions: { value: ExamStatus; label: string }[] = [
@@ -24,7 +26,7 @@ const NEGATIVE_MODES: {
   { key: "percentage", label: "শতাংশ", hint: "প্রশ্নের নম্বর অনুযায়ী" },
 ];
 
-export default function StepBasicInfo({ value, onChange }: Props) {
+export default function StepBasicInfo({ value, onChange, showStatus = true }: Props) {
   const { data: coursesData, isLoading: coursesLoading } = useGetCoursesQuery();
   const courses = coursesData?.results ?? [];
 
@@ -423,7 +425,7 @@ export default function StepBasicInfo({ value, onChange }: Props) {
         />
       </div>
 
-      <div className="pt-6">
+      {showStatus && <div className="pt-6">
         <label className="block pb-2 text-base font-medium text-blue-50">পরীক্ষার স্ট্যাটাস</label>
         <div className="flex flex-wrap gap-2">
           {statusOptions.map(({ value: v, label }) => (
@@ -441,7 +443,7 @@ export default function StepBasicInfo({ value, onChange }: Props) {
             </button>
           ))}
         </div>
-      </div>
+      </div>}
     </section>
   );
 }

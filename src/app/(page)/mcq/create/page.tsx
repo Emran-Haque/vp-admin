@@ -52,7 +52,10 @@ export default function Page() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [basicInfo, setBasicInfo] = useState<ExamBasicInfo>(emptyBasicInfo);
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [published, setPublished] = useState(false);
+  const [saved, setSaved] = useState<"draft" | "published" | null>(null);
+  // Set when the exam was created but a later step failed. Trying again here
+  // would create a second copy, so the admin is sent to the edit page instead.
+  const [unfinishedExamId, setUnfinishedExamId] = useState<number | null>(null);
   const marksTally = tallyExamPaper(questions, basicInfo);
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
@@ -63,13 +66,19 @@ export default function Page() {
   const [publishExam] = usePublishExamMutation();
   const [publishExamResult] = usePublishExamResultMutation();
 
-  const handlePublish = async () => {
+  const handleSave = async (publish: boolean) => {
     setIsPublishing(true);
     setPublishError(null);
 
     const maxAttempts = Number(basicInfo.maxAttempts);
     if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 20) {
       setPublishError("পরীক্ষার সুযোগ ১ থেকে ২০-এর মধ্যে একটি পূর্ণ সংখ্যা হতে হবে।");
+      setIsPublishing(false);
+      return;
+    }
+
+    if (publish && questions.length === 0) {
+      setPublishError("প্রশ্ন ছাড়া পরীক্ষা পাবলিশ করা যাবে না। আগে প্রশ্ন অ্যাড করুন, অথবা ড্রাফট হিসেবে সেভ করুন।");
       setIsPublishing(false);
       return;
     }
@@ -101,7 +110,8 @@ export default function Page() {
         exam_date: basicInfo.examDate || undefined,
         start_time: startDateTime,
         end_time: endDateTime,
-        status: basicInfo.status === "published" ? "draft" : basicInfo.status,
+        // Published below, once the questions are in.
+        status: "draft",
       }).unwrap();
     } catch (err) {
       console.error("Failed to create exam:", err);
@@ -148,17 +158,19 @@ export default function Page() {
       } catch (err) {
         console.error("Failed to add questions:", err);
         setPublishError(`প্রশ্ন অ্যাড করা যায়নি: ${extractErrorMessage(err)}`);
+        setUnfinishedExamId(exam.id);
         setIsPublishing(false);
         return;
       }
     }
 
-    if (basicInfo.status === "published" && questions.length > 0) {
+    if (publish) {
       try {
         await publishExam(exam.id).unwrap();
       } catch (err) {
         console.error("Failed to publish exam:", err);
         setPublishError(`পরীক্ষা পাবলিশ করা যায়নি: ${extractErrorMessage(err)}`);
+        setUnfinishedExamId(exam.id);
         setIsPublishing(false);
         return;
       }
@@ -179,22 +191,27 @@ export default function Page() {
       } catch (err) {
         console.error("Failed to schedule result/leaderboard publish:", err);
         setPublishError(`রেজাল্ট/লিডারবোর্ড পাবলিশের শিডিউল সেট করা যায়নি: ${extractErrorMessage(err)}`);
+        setUnfinishedExamId(exam.id);
         setIsPublishing(false);
         return;
       }
     }
 
-    setPublished(true);
+    setSaved(publish ? "published" : "draft");
     setIsPublishing(false);
   };
 
   return (
     <div className="flex flex-col gap-7">
-      <WizardHeader step={step} status={basicInfo.status} onStepChange={setStep} />
+      <WizardHeader
+        step={step}
+        status={saved ?? "draft"}
+        onStepChange={saved || unfinishedExamId || isPublishing ? undefined : setStep}
+      />
 
       <div className="grid grid-cols-1 gap-7 lg:grid-cols-[1fr_320px]">
         <div className="flex flex-col gap-7">
-          {step === 1 && <StepBasicInfo value={basicInfo} onChange={setBasicInfo} />}
+          {step === 1 && <StepBasicInfo value={basicInfo} onChange={setBasicInfo} showStatus={false} />}
           {step === 2 && (
             <StepQuestions
               questions={questions}
@@ -207,14 +224,16 @@ export default function Page() {
             <StepReview
               basicInfo={basicInfo}
               questions={questions}
-              published={published}
+              published={saved === "published"}
+              savedAsDraft={saved === "draft"}
+              unfinishedExamId={unfinishedExamId}
               isPublishing={isPublishing}
               error={publishError}
             />
           )}
         </div>
 
-        {!published && (
+        {!saved && (
           <div className="flex flex-col gap-6">
             <ExamSummary
             value={basicInfo}
@@ -229,11 +248,12 @@ export default function Page() {
 
       <WizardFooter
         step={step}
-        published={published}
+        published={saved !== null || unfinishedExamId !== null}
         isPublishing={isPublishing}
         onPrev={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2) : s))}
         onNext={() => setStep((s) => (s < 3 ? ((s + 1) as 2 | 3) : s))}
-        onPublish={handlePublish}
+        onSaveDraft={() => void handleSave(false)}
+        onPublish={() => void handleSave(true)}
       />
     </div>
   );
