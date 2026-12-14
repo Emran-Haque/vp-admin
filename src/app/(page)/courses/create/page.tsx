@@ -6,7 +6,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import WizardHeader from "./includes/wizard-header";
 import StepBasicInfo from "./includes/step-basic-info";
-import StepMaterials, { validateMaterialTitles } from "./includes/step-materials";
+import StepMaterials, { validateMaterials } from "./includes/step-materials";
 import StepSubjectsFaqs from "./includes/step-subjects-faqs";
 import StepReview from "./includes/step-review";
 import WizardFooter from "./includes/wizard-footer";
@@ -148,10 +148,14 @@ function CourseCreateWizard({ initialMode }: { initialMode: BasicInfo["deliveryM
     setSubmitError(null);
     setDraftMessage(null);
 
-    // Block saving materials that were never renamed from their default title.
-    const materialError = validateMaterialTitles(materials);
+    // Block saving materials still carrying their default title, or a quiz question
+    // with no correct answer marked.
+    const materialError = validateMaterials(materials);
     if (materialError) {
       setSubmitError(materialError);
+      requestAnimationFrame(() =>
+        document.getElementById("course-save-error")?.scrollIntoView({ block: "center" }),
+      );
       setIsSubmitting(false);
       return false;
     }
@@ -418,7 +422,7 @@ function CourseCreateWizard({ initialMode }: { initialMode: BasicInfo["deliveryM
       )}
 
       {Boolean(submitError) && (
-        <div className="flex items-start gap-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-5">
+        <div id="course-save-error" role="alert" className="flex items-start gap-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-5">
           <AlertTriangle size={20} className="mt-0.5 shrink-0 text-red-500" />
           <p className="text-sm text-red-500">{submitError}</p>
         </div>

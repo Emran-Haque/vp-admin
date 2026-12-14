@@ -16,6 +16,7 @@ import { Loader, PageLoader } from "@/components/loaders";
 import ErrorState from "@/components/error-state";
 import StepQuestions from "../../mcq/create/includes/step-questions";
 import { normalizeMarks } from "../../mcq/create/includes/marks";
+import { questionsToComplete } from "../../mcq/create/includes/question-check";
 import { optionalPaperProblems, type OptionalPaper } from "../../mcq/create/includes/sections";
 import type { Question } from "../../mcq/create/includes/types";
 
@@ -136,6 +137,15 @@ export default function RoutineMcqEditor({
   };
 
   const run = async (publish: boolean) => {
+    const incomplete = questionsToComplete(questions, {
+      bySection: Boolean(paper),
+      ignoreBlank: true,
+    });
+    if (incomplete) {
+      setMessage(null);
+      setError(incomplete);
+      return;
+    }
     setBusyAction(publish ? "publish" : "save");
     setError(null);
     setMessage(null);

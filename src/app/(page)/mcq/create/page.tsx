@@ -7,6 +7,7 @@ import StepQuestions from "./includes/step-questions";
 import StepReview from "./includes/step-review";
 import ExamSummary from "./includes/exam-summary";
 import { tallyExamPaper } from "./includes/marks";
+import { questionsToComplete } from "./includes/question-check";
 import { optionalPaperOf, optionalPaperProblems } from "./includes/sections";
 import TipsBox from "./includes/tips-box";
 import WizardFooter from "./includes/wizard-footer";
@@ -94,18 +95,9 @@ export default function Page() {
 
     // The exam is created before its questions are sent, so anything the server
     // would refuse has to stop here: a refusal halfway loses the typed paper.
-    const incomplete = questions.findIndex(
-      (q) => !q.text.trim() || q.options.some((option) => !option.trim()),
-    );
-    if (incomplete !== -1) {
-      // Counted the way the question list shows it: within its own part.
-      const section = questions[incomplete].optionalSubject ?? "";
-      const name = basicInfo.optionalEnabled
-        ? `${section || "Common"} · প্রশ্ন #${questions
-            .slice(0, incomplete + 1)
-            .filter((q) => (q.optionalSubject ?? "") === section).length}`
-        : `প্রশ্ন #${incomplete + 1}`;
-      refuse(`${name}: লেখা বা অপশন ফাঁকা আছে। প্রশ্নটি পূরণ করুন, অথবা মুছে দিন।`);
+    const incomplete = questionsToComplete(questions, { bySection: basicInfo.optionalEnabled });
+    if (incomplete) {
+      refuse(incomplete);
       setIsPublishing(false);
       return;
     }

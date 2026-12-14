@@ -9,6 +9,7 @@ import StepQuestions from "../../create/includes/step-questions";
 import StepReview from "../../create/includes/step-review";
 import ExamSummary from "../../create/includes/exam-summary";
 import { normalizeMarks, tallyExamPaper } from "../../create/includes/marks";
+import { questionsToComplete } from "../../create/includes/question-check";
 import { optionalPaperOf, optionalPaperProblems } from "../../create/includes/sections";
 import TipsBox from "../../create/includes/tips-box";
 import EditWizardFooter from "./includes/edit-wizard-footer";
@@ -193,6 +194,19 @@ export default function Page() {
 
   const handleSave = async (skipRegradeConfirm = false) => {
     if (!basicInfo) return;
+
+    const incomplete = questionsToComplete(questions, {
+      bySection: basicInfo.optionalEnabled,
+      ignoreBlank: true,
+    });
+    if (incomplete) {
+      setSaveMessage(null);
+      setSaveError(incomplete);
+      // The same message twice in a row triggers no effect, so scroll here.
+      requestAnimationFrame(() => outcomeRef.current?.scrollIntoView({ block: "center" }));
+      return;
+    }
+
     const shouldWarnAboutRegrade =
       exam?.status === "published" && hasResultImpactingChanges();
     if (shouldWarnAboutRegrade && !skipRegradeConfirm) {

@@ -1,5 +1,6 @@
 import { ListChecks, Trash2, CheckCircle2, HelpCircle } from "lucide-react";
 import QuestionImageInput from "@/components/question-image-input";
+import { lacksAnswer } from "./question-check";
 import type { Question } from "./types";
 
 const optionLabels = ["ক", "খ", "গ", "ঘ"];
@@ -168,7 +169,7 @@ export default function QuestionEditor({
             );
           })}
         </div>
-        <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-400">
+        <p className={`mt-2 flex items-center gap-1.5 text-sm ${lacksAnswer(question.correctIndex) ? "font-semibold text-amber-300" : "text-slate-400"}`}>
           <HelpCircle size={14} />
           বাম পাশের গোল বাটনে ক্লিক করে সঠিক উত্তরটা সিলেক্ট করুন
         </p>

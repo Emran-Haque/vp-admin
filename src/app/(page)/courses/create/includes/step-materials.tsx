@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { FileText, Video, HelpCircle, Plus, CheckCircle2, type LucideIcon } from "lucide-react";
+import { lacksAnswer } from "../../../mcq/create/includes/question-check";
 import MaterialItemCard from "./material-item-card";
 import type { MaterialDraft, MaterialKind, QuizQuestion } from "./types";
 
@@ -73,8 +74,9 @@ const createMaterial = (kind: MaterialKind): MaterialDraft => {
 };
 
 /** Returns an error message if any material has an empty or still-default title
- *  (so nothing publishes as "নতুন পিডিএফ" etc.), otherwise null. */
-export function validateMaterialTitles(materials: MaterialDraft[]): string | null {
+ *  (so nothing publishes as "নতুন পিডিএফ" etc.) or a quiz question has no
+ *  correct answer marked, otherwise null. */
+export function validateMaterials(materials: MaterialDraft[]): string | null {
   for (const material of materials) {
     const title = material.title.trim();
     if (!title) {
@@ -82,6 +84,15 @@ export function validateMaterialTitles(materials: MaterialDraft[]): string | nul
     }
     if (DEFAULT_MATERIAL_TITLES.includes(title)) {
       return `ম্যাটেরিয়ালের ডিফল্ট নাম "${title}" পরিবর্তন করে আসল নাম দিন।`;
+    }
+    // An already made quiz (quizId) is edited on its own page, not here.
+    if (material.kind === "mcq" && !material.quizId) {
+      const unanswered = (material.questions ?? []).findIndex(
+        (question) => question.question.trim() && lacksAnswer(question.correctIndex),
+      );
+      if (unanswered !== -1) {
+        return `"${title}" কুইজের ${unanswered + 1} নম্বর প্রশ্নে সঠিক উত্তর বেছে দেওয়া হয়নি। সঠিক অপশনের বাম পাশের গোল বাটনে চাপুন।`;
+      }
     }
   }
   return null;

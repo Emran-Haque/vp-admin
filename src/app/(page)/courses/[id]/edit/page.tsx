@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import WizardHeader from "../../create/includes/wizard-header";
 import StepBasicInfo from "../../create/includes/step-basic-info";
-import StepMaterials, { validateMaterialTitles } from "../../create/includes/step-materials";
+import StepMaterials, { validateMaterials } from "../../create/includes/step-materials";
 import StepSubjectsFaqs from "../../create/includes/step-subjects-faqs";
 import StepReview from "../../create/includes/step-review";
 import EditWizardFooter from "./includes/edit-wizard-footer";
@@ -288,10 +288,14 @@ export default function Page() {
     setSaveError(null);
     setSaveMessage(null);
 
-    // Block saving materials that were never renamed from their default title.
-    const materialError = validateMaterialTitles(materials);
+    // Block saving materials still carrying their default title, or a quiz question
+    // with no correct answer marked.
+    const materialError = validateMaterials(materials);
     if (materialError) {
       setSaveError(materialError);
+      requestAnimationFrame(() =>
+        document.getElementById("course-save-error")?.scrollIntoView({ block: "center" }),
+      );
       setIsSaving(false);
       return;
     }
@@ -662,7 +666,7 @@ export default function Page() {
       />
 
       {saveError && (
-        <div className="flex items-start gap-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-5">
+        <div id="course-save-error" role="alert" className="flex items-start gap-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-5">
           <AlertTriangle size={20} className="mt-0.5 shrink-0 text-red-500" />
           <p className="text-sm text-red-500">{saveError}</p>
         </div>
