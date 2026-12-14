@@ -238,7 +238,7 @@ export default function BatchFormModal({
           ) : null}
 
           <div className="rounded-xl border border-slate-800 p-4 text-blue-50">
-            <div className="mb-2 flex items-center justify-between"><p className="text-sm font-bold">Unit</p>{isAdmin && <Link href="/units" className="text-xs text-blue-300">Unit Management</Link>}</div>
+            <div className="mb-2 flex items-center justify-between"><p className="text-sm font-bold">ভর্তি ইউনিট</p>{isAdmin && <Link href="/units" className="text-xs text-blue-300">ইউনিট যোগ বা এডিট করুন</Link>}</div>
             <div className="flex flex-wrap gap-2">
               {units.filter((unit) => unit.is_active || form.unit_ids.includes(unit.id)).map((unit) => (
                 <label key={unit.id} className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm">
@@ -249,13 +249,13 @@ export default function BatchFormModal({
             </div>
           </div>
           <div className="rounded-xl border border-slate-800 p-4 text-blue-50">
-            <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={form.optional_enabled} onChange={(event) => set("optional_enabled", event.target.checked)} />Optional</label>
+            <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={form.optional_enabled} onChange={(event) => set("optional_enabled", event.target.checked)} />এই ব্যাচে Optional বিষয় আছে</label>
             {form.optional_enabled && <div className="mt-3 space-y-3">
               <div className="grid grid-cols-2 gap-2">
-                <label className="text-xs">Common নম্বর<input className={fieldClass} type="number" min="0.01" step="0.01" value={form.optional_common_marks} onChange={(event) => set("optional_common_marks", event.target.value)} /></label>
-                <label className="text-xs">Optional নম্বর<input className={fieldClass} type="number" min="0.01" step="0.01" value={form.optional_choice_marks} onChange={(event) => set("optional_choice_marks", event.target.value)} /></label>
+                <label className="text-xs">Common অংশের নম্বর<input className={fieldClass} type="number" min="0.01" step="0.01" value={form.optional_common_marks} onChange={(event) => set("optional_common_marks", event.target.value)} /></label>
+                <label className="text-xs">প্রতিটি Optional বিষয়ের নম্বর<input className={fieldClass} type="number" min="0.01" step="0.01" value={form.optional_choice_marks} onChange={(event) => set("optional_choice_marks", event.target.value)} /></label>
               </div>
-              <div className="flex gap-2"><input className={fieldClass} value={newOptionalSubject} onChange={(event) => setNewOptionalSubject(event.target.value)} placeholder="Optional বিষয়" /><button type="button" className="rounded-lg bg-blue-600 px-3" onClick={() => { const name = newOptionalSubject.trim(); if (name && !form.optional_subjects.some((subject) => subject.toLowerCase() === name.toLowerCase())) set("optional_subjects", [...form.optional_subjects, name]); setNewOptionalSubject(""); }}>যোগ</button></div>
+              <div className="flex gap-2"><input className={fieldClass} value={newOptionalSubject} onChange={(event) => setNewOptionalSubject(event.target.value)} placeholder="Optional বিষয়ের নাম" /><button type="button" className="rounded-lg bg-blue-600 px-3" onClick={() => { const name = newOptionalSubject.trim(); if (name && !form.optional_subjects.some((subject) => subject.toLowerCase() === name.toLowerCase())) set("optional_subjects", [...form.optional_subjects, name]); setNewOptionalSubject(""); }}>যোগ</button></div>
               <div className="flex flex-wrap gap-2">{form.optional_subjects.map((subject) => <button type="button" key={subject} className="rounded-full bg-slate-700 px-3 py-1 text-xs" onClick={() => set("optional_subjects", form.optional_subjects.filter((item) => item !== subject))}>{subject} ×</button>)}</div>
             </div>}
           </div>

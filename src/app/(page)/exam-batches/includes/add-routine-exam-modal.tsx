@@ -96,7 +96,7 @@ export default function AddRoutineExamModal({
           {batch?.optional_enabled && (
             <label className="flex items-center gap-2 rounded-xl border border-slate-700 p-3 text-sm text-blue-50">
               <input type="checkbox" checked={optionalEnabled} onChange={(event) => setOptionalEnabled(event.target.checked)} />
-              এই পরীক্ষায় Optional থাকবে ({batch.optional_common_marks} + {batch.optional_choice_marks} নম্বর)
+              এই পরীক্ষায় Optional বিষয় থাকবে ({batch.optional_common_marks} + {batch.optional_choice_marks} নম্বর)
             </label>
           )}
           <div className="grid grid-cols-2 gap-2 max-[520px]:grid-cols-1">

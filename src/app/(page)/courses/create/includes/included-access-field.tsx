@@ -47,22 +47,22 @@ export default function IncludedAccessField({ value, onChange, courseId }: {
                 <option value="exam_batch">পরীক্ষা ব্যাচ</option><option value="course">কোর্স</option>
               </select>
             </label>
-            <label className="text-sm text-slate-300">শিরোনাম খুঁজুন
+            <label className="text-sm text-slate-300">টাইটেল দিয়ে খুঁজুন
               <input value={search} onChange={(event) => { setSearch(event.target.value); setChoice(""); }}
-                placeholder="শিরোনাম লিখুন" className="mt-1 block w-full rounded-xl border border-slate-700 bg-gray-800 px-4 py-3 text-blue-50" />
+                placeholder="টাইটেল লিখুন" className="mt-1 block w-full rounded-xl border border-slate-700 bg-gray-800 px-4 py-3 text-blue-50" />
             </label>
           </div>
           <div className="flex gap-3">
             <select value={choice} onChange={(event) => setChoice(event.target.value)}
               className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-gray-800 px-4 py-3 text-blue-50">
-              <option value="">{courses.isLoading || batches.isLoading ? "লোড হচ্ছে..." : "শিরোনাম নির্বাচন করুন"}</option>
+              <option value="">{courses.isLoading || batches.isLoading ? "লোড হচ্ছে..." : "টাইটেল বেছে নিন"}</option>
               {visible.map((option) => <option key={option.id} value={option.id}>{option.title}{option.is_published ? "" : " (অপ্রকাশিত)"}</option>)}
             </select>
             <button type="button" disabled={!choice || value.accessTargets.length >= 100}
               onClick={() => { onChange({ ...value, accessTargets: [...value.accessTargets, { type, id: Number(choice) }] }); setChoice(""); }}
               className="rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white disabled:opacity-50">যোগ করুন</button>
           </div>
-          {(courses.isError || batches.isError) && <p className="text-sm text-red-400">শিরোনাম লোড করা যায়নি। আবার চেষ্টা করুন।</p>}
+          {(courses.isError || batches.isError) && <p className="text-sm text-red-400">তালিকা লোড করা যায়নি। আবার চেষ্টা করুন।</p>}
           <div className="flex flex-wrap gap-2">
             {value.accessTargets.map((target) => <span key={`${target.type}:${target.id}`} className="inline-flex items-center gap-2 rounded-full border border-blue-500/40 bg-blue-500/10 px-3 py-1.5 text-sm text-blue-100">
               {target.type === "exam_batch" ? "পরীক্ষা ব্যাচ" : "কোর্স"}: {titleFor(target)}

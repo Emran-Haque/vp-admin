@@ -47,7 +47,7 @@ export default function StepReview({ basicInfo, questions, published, isPublishi
     <div className="flex flex-col gap-6">
       {basicInfo.optionalEnabled && (
         <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-4 text-sm text-cyan-100">
-          শিক্ষার্থী Common {basicInfo.optionalCommonMarks} নম্বর এবং একটি Optional {basicInfo.optionalChoiceMarks} নম্বরের প্রশ্ন পাবে। নিচে সব বিষয়ের প্রশ্নব্যাংক দেখা যাচ্ছে।
+          শিক্ষার্থী Common অংশে {basicInfo.optionalCommonMarks} নম্বর এবং নিজের বেছে নেওয়া একটি Optional বিষয়ে {basicInfo.optionalChoiceMarks} নম্বরের প্রশ্ন পাবে। নিচে সব বিষয়ের প্রশ্ন একসঙ্গে দেখানো হয়েছে।
         </div>
       )}
       {isPublishing && (

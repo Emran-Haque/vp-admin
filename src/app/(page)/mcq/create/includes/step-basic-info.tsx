@@ -104,10 +104,10 @@ export default function StepBasicInfo({ value, onChange }: Props) {
       </div>
 
       {value.course && (courses.find((course) => String(course.id) === value.course)?.optional_enabled || value.optionalEnabled) && <div className="mt-6 space-y-3 rounded-xl border border-blue-500/30 bg-blue-500/5 p-4 text-blue-50">
-        <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={value.optionalEnabled} onChange={(e) => set("optionalEnabled", e.target.checked)} />এই পরীক্ষায় Optional আছে</label>
-        {value.optionalEnabled && <><p className="text-sm text-slate-300">Common প্রশ্ন {value.optionalCommonMarks} নম্বর, প্রতিটি Optional {value.optionalChoiceMarks} নম্বর। ছাত্র একটি Optional বেছে নেবে।</p>
+        <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={value.optionalEnabled} onChange={(e) => set("optionalEnabled", e.target.checked)} />এই পরীক্ষায় Optional বিষয় আছে</label>
+        {value.optionalEnabled && <><p className="text-sm text-slate-300">Common অংশে {value.optionalCommonMarks} নম্বর, আর প্রতিটি Optional বিষয়ে {value.optionalChoiceMarks} নম্বর। শিক্ষার্থী যেকোনো একটি Optional বিষয় বেছে নেবে।</p>
           <p className="text-sm text-slate-300">{value.optionalSubjects.join(" · ")}</p>
-          <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Common নম্বর<input type="number" min="0.01" step="0.01" value={value.optionalCommonMarks} onChange={(e) => set("optionalCommonMarks", e.target.value)} className="mt-1 w-full rounded-lg bg-slate-800 p-2" /></label><label className="text-sm">প্রতিটি Optional নম্বর<input type="number" min="0.01" step="0.01" value={value.optionalChoiceMarks} onChange={(e) => set("optionalChoiceMarks", e.target.value)} className="mt-1 w-full rounded-lg bg-slate-800 p-2" /></label></div>
+          <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Common অংশের নম্বর<input type="number" min="0.01" step="0.01" value={value.optionalCommonMarks} onChange={(e) => set("optionalCommonMarks", e.target.value)} className="mt-1 w-full rounded-lg bg-slate-800 p-2" /></label><label className="text-sm">প্রতিটি Optional বিষয়ের নম্বর<input type="number" min="0.01" step="0.01" value={value.optionalChoiceMarks} onChange={(e) => set("optionalChoiceMarks", e.target.value)} className="mt-1 w-full rounded-lg bg-slate-800 p-2" /></label></div>
         </>}
       </div>}
 

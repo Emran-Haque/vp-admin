@@ -44,7 +44,7 @@ export const navItems: NavItem[] = [
   { label: "ড্যাশবোর্ড", href: "/home", icon: LayoutGrid, permission: "can_view_dashboard" },
   { label: "শিক্ষার্থী", href: "/students", icon: Users, permission: "can_view_students" },
   { label: "কোর্স", href: "/courses", icon: BookOpen, permission: "can_view_courses" },
-  { label: "Unit Management", href: "/units", icon: Tags, adminOnly: true },
+  { label: "ভর্তি ইউনিট", href: "/units", icon: Tags, adminOnly: true },
   { label: "অফলাইন ব্যাচ", href: "/offline-batches", icon: School, permission: "can_manage_offline_batches" },
   { label: "MCQ পরীক্ষা", href: "/mcq", icon: ClipboardList, permission: "can_view_exams" },
   { label: "পরীক্ষা ব্যাচ", href: "/exam-batches", icon: ClipboardCheck, permission: "can_manage_exam_batches" },

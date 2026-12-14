@@ -89,7 +89,7 @@ export default function CourseDetailsHeader({
             {course.title}
           </h1>
           <div className="mt-2 flex flex-wrap gap-2 text-xs text-cyan-200">
-            {(course.unit_names?.length ? course.unit_names : ["Unit নির্ধারিত নয়"]).map((unit) => <span key={unit} className="rounded-full border border-cyan-500/30 px-2 py-1">{unit}</span>)}
+            {(course.unit_names?.length ? course.unit_names : ["ইউনিট দেওয়া হয়নি"]).map((unit) => <span key={unit} className="rounded-full border border-cyan-500/30 px-2 py-1">{unit}</span>)}
           </div>
           {course.short_description && (
             <p className="mt-1 line-clamp-1 text-xs text-slate-300">
