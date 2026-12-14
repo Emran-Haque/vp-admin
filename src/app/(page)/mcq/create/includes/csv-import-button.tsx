@@ -9,12 +9,14 @@ type Props = {
   onImport: (questions: Question[]) => void;
   onErrors: (errors: string[]) => void;
   className?: string;
+  /** Names the file input when a page shows several upload buttons. */
+  inputLabel?: string;
 };
 
 const defaultClassName =
   "flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-700 px-3.5 py-3 text-base font-medium text-slate-200 hover:bg-white/5";
 
-export default function CsvImportButton({ onImport, onErrors, className }: Props) {
+export default function CsvImportButton({ onImport, onErrors, className, inputLabel }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isParsing, setIsParsing] = useState(false);
 
@@ -45,6 +47,7 @@ export default function CsvImportButton({ onImport, onErrors, className }: Props
         type="file"
         accept=".csv,text/csv"
         className="hidden"
+        aria-label={inputLabel}
         disabled={isParsing}
         onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
       />

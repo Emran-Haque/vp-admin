@@ -12,6 +12,8 @@ type Props = {
   /** Exam default, so only genuine overrides get a badge. */
   defaultMarks: string;
   onImportErrors: (errors: string[]) => void;
+  /** Set on an Optional paper, where each section has its own CSV upload. */
+  sectionLabel?: string;
 };
 
 export default function QuestionSidebar({
@@ -22,12 +24,15 @@ export default function QuestionSidebar({
   onImport,
   onImportErrors,
   defaultMarks,
+  sectionLabel,
 }: Props) {
   return (
     <div className="flex w-60 shrink-0 flex-col rounded-3xl border border-slate-800 bg-slate-900 p-4 shadow-[0px_8px_32px_-8px_rgba(0,0,0,0.40)]">
       <div className="flex items-center justify-between">
-        <p className="text-base font-semibold text-blue-50">প্রশ্নসমূহ</p>
-        <p className="text-sm text-slate-400">{questions.length} টি</p>
+        <p className="min-w-0 truncate text-base font-semibold text-blue-50">
+          {sectionLabel ? `${sectionLabel} প্রশ্ন` : "প্রশ্নসমূহ"}
+        </p>
+        <p className="shrink-0 text-sm text-slate-400">{questions.length} টি</p>
       </div>
 
       <div className="mt-3.5 flex max-h-96 flex-col gap-1.5 overflow-y-auto pr-1">
@@ -77,13 +82,17 @@ export default function QuestionSidebar({
         প্রশ্ন অ্যাড করুন
       </button>
 
-      <CsvImportButton
-        onImport={onImport}
-        onErrors={onImportErrors}
-        className="mt-2.5 flex items-center justify-center gap-2 rounded-xl border border-slate-700 px-3.5 py-3 text-base font-medium text-slate-200 hover:bg-white/5"
-      />
+      {!sectionLabel && (
+        <>
+          <CsvImportButton
+            onImport={onImport}
+            onErrors={onImportErrors}
+            className="mt-2.5 flex items-center justify-center gap-2 rounded-xl border border-slate-700 px-3.5 py-3 text-base font-medium text-slate-200 hover:bg-white/5"
+          />
 
-      <CsvSampleButton className="mt-2.5 flex items-center justify-center gap-2 rounded-xl border border-slate-700/60 px-3.5 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/5" />
+          <CsvSampleButton className="mt-2.5 flex items-center justify-center gap-2 rounded-xl border border-slate-700/60 px-3.5 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/5" />
+        </>
+      )}
     </div>
   );
 }

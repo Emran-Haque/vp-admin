@@ -7,6 +7,7 @@ import StepQuestions from "./includes/step-questions";
 import StepReview from "./includes/step-review";
 import ExamSummary from "./includes/exam-summary";
 import { tallyExamPaper } from "./includes/marks";
+import { optionalPaperOf, optionalPaperProblems } from "./includes/sections";
 import TipsBox from "./includes/tips-box";
 import WizardFooter from "./includes/wizard-footer";
 import {
@@ -66,21 +67,57 @@ export default function Page() {
   const [publishExam] = usePublishExamMutation();
   const [publishExamResult] = usePublishExamResultMutation();
 
+  /** The save buttons sit below every question, the message above them all. */
+  const refuse = (message: string) => {
+    setPublishError(message);
+    requestAnimationFrame(() =>
+      document.getElementById("publish-error")?.scrollIntoView({ block: "center" }),
+    );
+  };
+
   const handleSave = async (publish: boolean) => {
     setIsPublishing(true);
     setPublishError(null);
 
     const maxAttempts = Number(basicInfo.maxAttempts);
     if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 20) {
-      setPublishError("পরীক্ষার সুযোগ ১ থেকে ২০-এর মধ্যে একটি পূর্ণ সংখ্যা হতে হবে।");
+      refuse("পরীক্ষার সুযোগ ১ থেকে ২০-এর মধ্যে একটি পূর্ণ সংখ্যা হতে হবে।");
       setIsPublishing(false);
       return;
     }
 
     if (publish && questions.length === 0) {
-      setPublishError("প্রশ্ন ছাড়া পরীক্ষা পাবলিশ করা যাবে না। আগে প্রশ্ন অ্যাড করুন, অথবা ড্রাফট হিসেবে সেভ করুন।");
+      refuse("প্রশ্ন ছাড়া পরীক্ষা পাবলিশ করা যাবে না। আগে প্রশ্ন অ্যাড করুন, অথবা ড্রাফট হিসেবে সেভ করুন।");
       setIsPublishing(false);
       return;
+    }
+
+    // The exam is created before its questions are sent, so anything the server
+    // would refuse has to stop here: a refusal halfway loses the typed paper.
+    const incomplete = questions.findIndex(
+      (q) => !q.text.trim() || q.options.some((option) => !option.trim()),
+    );
+    if (incomplete !== -1) {
+      // Counted the way the question list shows it: within its own part.
+      const section = questions[incomplete].optionalSubject ?? "";
+      const name = basicInfo.optionalEnabled
+        ? `${section || "Common"} · প্রশ্ন #${questions
+            .slice(0, incomplete + 1)
+            .filter((q) => (q.optionalSubject ?? "") === section).length}`
+        : `প্রশ্ন #${incomplete + 1}`;
+      refuse(`${name}: লেখা বা অপশন ফাঁকা আছে। প্রশ্নটি পূরণ করুন, অথবা মুছে দিন।`);
+      setIsPublishing(false);
+      return;
+    }
+
+    const paper = optionalPaperOf(basicInfo);
+    if (publish && paper) {
+      const problems = optionalPaperProblems(questions, paper, basicInfo.marksPerQuestion || "1");
+      if (problems.length > 0) {
+        refuse("Optional পরীক্ষার নম্বর মেলেনি, তাই পাবলিশ করা যায়নি। নিচের তালিকা দেখে ঠিক করুন, অথবা ড্রাফট হিসেবে সেভ করুন।");
+        setIsPublishing(false);
+        return;
+      }
     }
 
     const durationMinutes = Number(basicInfo.duration) || 0;
@@ -115,7 +152,7 @@ export default function Page() {
       }).unwrap();
     } catch (err) {
       console.error("Failed to create exam:", err);
-      setPublishError(`পরীক্ষা তৈরি করা যায়নি: ${extractErrorMessage(err)}`);
+      refuse(`পরীক্ষা তৈরি করা যায়নি: ${extractErrorMessage(err)}`);
       setIsPublishing(false);
       return;
     }
@@ -157,7 +194,7 @@ export default function Page() {
         }
       } catch (err) {
         console.error("Failed to add questions:", err);
-        setPublishError(`প্রশ্ন অ্যাড করা যায়নি: ${extractErrorMessage(err)}`);
+        refuse(`প্রশ্ন অ্যাড করা যায়নি: ${extractErrorMessage(err)}`);
         setUnfinishedExamId(exam.id);
         setIsPublishing(false);
         return;
@@ -169,7 +206,7 @@ export default function Page() {
         await publishExam(exam.id).unwrap();
       } catch (err) {
         console.error("Failed to publish exam:", err);
-        setPublishError(`পরীক্ষা পাবলিশ করা যায়নি: ${extractErrorMessage(err)}`);
+        refuse(`পরীক্ষা পাবলিশ করা যায়নি: ${extractErrorMessage(err)}`);
         setUnfinishedExamId(exam.id);
         setIsPublishing(false);
         return;
@@ -190,7 +227,7 @@ export default function Page() {
         }).unwrap();
       } catch (err) {
         console.error("Failed to schedule result/leaderboard publish:", err);
-        setPublishError(`রেজাল্ট/লিডারবোর্ড পাবলিশের শিডিউল সেট করা যায়নি: ${extractErrorMessage(err)}`);
+        refuse(`রেজাল্ট/লিডারবোর্ড পাবলিশের শিডিউল সেট করা যায়নি: ${extractErrorMessage(err)}`);
         setUnfinishedExamId(exam.id);
         setIsPublishing(false);
         return;
@@ -215,7 +252,7 @@ export default function Page() {
           {step === 2 && (
             <StepQuestions
               questions={questions}
-              optionalSubjects={basicInfo.optionalEnabled ? basicInfo.optionalSubjects : []}
+              paper={optionalPaperOf(basicInfo)}
               defaultMarks={basicInfo.marksPerQuestion || "1"}
               onChange={setQuestions}
             />

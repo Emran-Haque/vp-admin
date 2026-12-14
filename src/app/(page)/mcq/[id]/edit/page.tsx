@@ -9,6 +9,7 @@ import StepQuestions from "../../create/includes/step-questions";
 import StepReview from "../../create/includes/step-review";
 import ExamSummary from "../../create/includes/exam-summary";
 import { normalizeMarks, tallyExamPaper } from "../../create/includes/marks";
+import { optionalPaperOf, optionalPaperProblems } from "../../create/includes/sections";
 import TipsBox from "../../create/includes/tips-box";
 import EditWizardFooter from "./includes/edit-wizard-footer";
 import {
@@ -144,6 +145,12 @@ export default function Page() {
     );
     originalMarksRef.current = new Map(questionsData.map((q) => [q.id, q.marks]));
   }, [exam, questionsData, courseSubjectsData]);
+
+  // The lower save button sits below every question; its outcome shows up here.
+  const outcomeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (saveError || saveMessage) outcomeRef.current?.scrollIntoView({ block: "center" });
+  }, [saveError, saveMessage]);
 
   const hasResultImpactingChanges = () => {
     if (!basicInfo || !exam) return false;
@@ -314,9 +321,22 @@ export default function Page() {
     }
 
     if (basicInfo.status === "published" && exam?.status !== "published") {
+      const paper = optionalPaperOf(basicInfo);
+      const problems = paper
+        ? optionalPaperProblems(questions, paper, basicInfo.marksPerQuestion || "1")
+        : [];
+      if (problems.length > 0) {
+        originalQuestionIdsRef.current = savedQuestionIds;
+        setSaveError(`চেঞ্জ সেভ হয়েছে, কিন্তু পরীক্ষা পাবলিশ হয়নি। ${problems.join(" ")}`);
+        setIsSaving(false);
+        return;
+      }
       try {
         await publishExam(examId).unwrap();
       } catch (err) {
+        // The questions are already stored; without this the next save would
+        // try to delete the same ones again and stop there.
+        originalQuestionIdsRef.current = savedQuestionIds;
         setSaveError(`পরীক্ষা পাবলিশ করা যায়নি: ${extractErrorMessage(err)}`);
         setIsSaving(false);
         return;
@@ -453,14 +473,14 @@ export default function Page() {
       )}
 
       {saveError && (
-        <div className="flex items-start gap-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-5">
+        <div ref={outcomeRef} className="flex items-start gap-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-5">
           <AlertTriangle size={20} className="mt-0.5 shrink-0 text-red-500" />
           <p className="text-sm text-red-500">{saveError}</p>
         </div>
       )}
 
       {saveMessage && (
-        <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-5">
+        <div ref={outcomeRef} className="flex items-start gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-5">
           <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-emerald-500" />
           <p className="text-sm text-emerald-500">{saveMessage}</p>
         </div>
@@ -472,7 +492,7 @@ export default function Page() {
           {step === 2 && (
             <StepQuestions
               questions={questions}
-              optionalSubjects={basicInfo.optionalEnabled ? basicInfo.optionalSubjects : []}
+              paper={optionalPaperOf(basicInfo)}
               defaultMarks={basicInfo.marksPerQuestion || "1"}
               onChange={setQuestions}
             />

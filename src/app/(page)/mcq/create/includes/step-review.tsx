@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Eye, ListChecks, AlertTriangle, CheckCircle2, Megaphone, Trophy, Clock, CalendarClock } from "lucide-react";
+import { optionalPaperOf, optionalPaperProblems } from "./sections";
 import type { ExamBasicInfo, Question } from "./types";
 
 function formatLocalDateTime(value: string): string {
@@ -46,11 +47,27 @@ export default function StepReview({ basicInfo, questions, published, savedAsDra
     );
   }
 
+  const paper = optionalPaperOf(basicInfo);
+  const problems = paper
+    ? optionalPaperProblems(questions, paper, basicInfo.marksPerQuestion || "1")
+    : [];
+
   return (
     <div className="flex flex-col gap-6">
       {basicInfo.optionalEnabled && (
         <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-4 text-sm text-cyan-100">
           শিক্ষার্থী Common অংশে {basicInfo.optionalCommonMarks} নম্বর এবং নিজের বেছে নেওয়া একটি Optional বিষয়ে {basicInfo.optionalChoiceMarks} নম্বরের প্রশ্ন পাবে। নিচে সব বিষয়ের প্রশ্ন একসঙ্গে দেখানো হয়েছে।
+        </div>
+      )}
+      {problems.length > 0 && (
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-sm text-amber-300">
+          <AlertTriangle size={20} className="mt-0.5 shrink-0" />
+          <div>
+            <p className="font-bold">পাবলিশ করার আগে এগুলো ঠিক করুন</p>
+            <ul className="mt-1.5 list-disc space-y-1 pl-4">
+              {problems.map((problem) => <li key={problem}>{problem}</li>)}
+            </ul>
+          </div>
         </div>
       )}
       {isPublishing && (
@@ -60,7 +77,7 @@ export default function StepReview({ basicInfo, questions, published, savedAsDra
       )}
 
       {error && (
-        <div className="flex items-start gap-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-5">
+        <div id="publish-error" role="alert" className="flex items-start gap-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-5">
           <AlertTriangle size={20} className="mt-0.5 shrink-0 text-red-500" />
           <div className="text-sm text-red-500">
             <p>{error}</p>

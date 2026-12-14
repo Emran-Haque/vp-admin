@@ -1,17 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, X } from "lucide-react";
 import QuestionSidebar from "./question-sidebar";
 import QuestionEditor from "./question-editor";
 import CsvImportButton from "./csv-import-button";
 import CsvSampleButton from "./csv-sample";
+import OptionalSections from "./optional-sections";
 import { tallyMarks } from "./marks";
+import { addToSection, buildSections, COMMON, type OptionalPaper } from "./sections";
 import type { Question } from "./types";
 
 type Props = {
   questions: Question[];
-  optionalSubjects?: string[];
+  /** Set when the exam has Optional subjects: each part then gets its own list
+   *  and CSV upload. Left out, the step is one plain list of questions. */
+  paper?: OptionalPaper;
   /** The exam's default mark — what a question with no override is worth. */
   defaultMarks?: string;
   onChange: (questions: Question[]) => void;
@@ -32,16 +36,27 @@ const createQuestion = (): Question => ({
 
 export default function StepQuestions({
   questions,
-  optionalSubjects = [],
+  paper,
   defaultMarks = "1",
   onChange,
 }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(questions[0]?.id ?? null);
   const [importErrors, setImportErrors] = useState<string[]>([]);
+  const [openSection, setOpenSection] = useState(COMMON);
+  const [lastImport, setLastImport] = useState<{ section: string; ids: string[] } | null>(null);
+
+  const sections = paper ? buildSections(questions, paper, defaultMarks) : null;
+  // Falls back to the first part when the open one is gone (subject changed).
+  const active = sections ? sections.find((section) => section.key === openSection) ?? sections[0] : null;
+  const visible = active ? active.questions : questions;
 
   const addQuestion = () => {
     const question = createQuestion();
-    onChange([...questions, question]);
+    onChange(
+      paper && active
+        ? addToSection(questions, [question], active.key, paper)
+        : [...questions, question],
+    );
     setSelectedId(question.id);
   };
 
@@ -50,7 +65,40 @@ export default function StepQuestions({
     setSelectedId(imported[0]?.id ?? selectedId);
   };
 
+  const importIntoSection = (section: string, imported: Question[]) => {
+    if (!paper) return;
+    onChange(addToSection(questions, imported, section, paper));
+    setOpenSection(section);
+    setSelectedId(imported[0]?.id ?? null);
+    setLastImport({ section, ids: imported.map((question) => question.id) });
+  };
+
+  // Saving gives questions new ids, after which the upload can no longer be
+  // undone as one; the message goes away with it.
+  const undoable = lastImport
+    ? lastImport.ids.filter((id) => questions.some((question) => question.id === id))
+    : [];
+
+  const undoImport = () => {
+    onChange(questions.filter((question) => !undoable.includes(question.id)));
+    setSelectedId(null);
+    setLastImport(null);
+  };
+
+  const openSectionList = (section: string) => {
+    setOpenSection(section);
+    setSelectedId(null);
+  };
+
   const updateQuestion = (updated: Question) => {
+    const section = updated.optionalSubject ?? COMMON;
+    if (paper && active && section !== active.key) {
+      // Moved to another part: take its place at the end there and follow it.
+      onChange(addToSection(questions.filter((q) => q.id !== updated.id), [updated], section, paper));
+      setOpenSection(section);
+      setSelectedId(updated.id);
+      return;
+    }
     onChange(questions.map((q) => (q.id === updated.id ? updated : q)));
   };
 
@@ -58,12 +106,13 @@ export default function StepQuestions({
     const next = questions.filter((q) => q.id !== id);
     onChange(next);
     if (selectedId === id) {
-      setSelectedId(next[0]?.id ?? null);
+      setSelectedId(paper ? null : next[0]?.id ?? null);
     }
   };
 
-  const selected = questions.find((q) => q.id === selectedId) ?? null;
-  const selectedIndex = questions.findIndex((q) => q.id === selectedId);
+  const selected =
+    visible.find((q) => q.id === selectedId) ?? (paper ? visible[0] : undefined) ?? null;
+  const selectedIndex = visible.findIndex((q) => q.id === selected?.id);
 
   const tally = tallyMarks(questions, defaultMarks);
 
@@ -91,6 +140,82 @@ export default function StepQuestions({
       </button>
     </div>
   );
+
+  if (sections && active) {
+    const importedInto = sections.find((section) => section.key === lastImport?.section)?.label;
+    return (
+      <div className="flex flex-col gap-4">
+        <OptionalSections
+          sections={sections}
+          activeKey={active.key}
+          onSelect={openSectionList}
+          onImport={importIntoSection}
+          onImportErrors={setImportErrors}
+        />
+        {errorBanner}
+        {undoable.length > 0 && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 px-4 py-3">
+            <p className="flex items-center gap-2 text-sm font-semibold text-emerald-400">
+              <CheckCircle2 size={16} className="shrink-0" />
+              {importedInto} অংশে {undoable.length} টি প্রশ্ন যোগ হয়েছে
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={undoImport}
+                className="cursor-pointer rounded-xl border border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-200 hover:bg-white/5"
+              >
+                আপলোড বাতিল করুন
+              </button>
+              <button
+                type="button"
+                aria-label="বার্তা বন্ধ করুন"
+                onClick={() => setLastImport(null)}
+                className="cursor-pointer text-slate-400 hover:text-slate-200"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+        )}
+        {selected ? (
+          <div className="flex flex-col gap-6 lg:flex-row">
+            <QuestionSidebar
+              questions={visible}
+              selectedId={selected.id}
+              onSelect={setSelectedId}
+              onAdd={addQuestion}
+              onImport={importQuestions}
+              onImportErrors={setImportErrors}
+              defaultMarks={defaultMarks}
+              sectionLabel={active.label}
+            />
+            <QuestionEditor
+              key={selected.id}
+              question={selected}
+              index={selectedIndex}
+              sectionLabel={active.label}
+              defaultMarks={defaultMarks}
+              optionalSubjects={paper?.subjects}
+              onChange={updateQuestion}
+              onDelete={() => deleteQuestion(selected.id)}
+            />
+          </div>
+        ) : (
+          <div className="rounded-3xl border border-dashed border-slate-800 p-10 text-center">
+            <p className="text-base text-slate-400">{active.label} অংশে এখনো কোনো প্রশ্ন নেই।</p>
+            <button
+              type="button"
+              onClick={addQuestion}
+              className="mt-4 cursor-pointer rounded-xl bg-blue-500 px-5 py-2.5 text-sm font-semibold text-white"
+            >
+              প্রশ্ন অ্যাড করুন
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (questions.length === 0) {
     return (
@@ -153,7 +278,6 @@ export default function StepQuestions({
             question={selected}
             index={selectedIndex}
             defaultMarks={defaultMarks}
-            optionalSubjects={optionalSubjects}
             onChange={updateQuestion}
             onDelete={() => deleteQuestion(selected.id)}
           />

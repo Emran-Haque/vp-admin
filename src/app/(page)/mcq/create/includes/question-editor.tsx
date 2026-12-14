@@ -7,6 +7,8 @@ const optionLabels = ["ক", "খ", "গ", "ঘ"];
 type Props = {
   question: Question;
   index: number;
+  /** Set on an Optional paper, where `index` counts within one section. */
+  sectionLabel?: string;
   /** The exam's default mark, shown as the placeholder when this question
    *  carries no override of its own. */
   defaultMarks: string;
@@ -18,6 +20,7 @@ type Props = {
 export default function QuestionEditor({
   question,
   index,
+  sectionLabel,
   defaultMarks,
   optionalSubjects = [],
   onChange,
@@ -46,7 +49,7 @@ export default function QuestionEditor({
             <ListChecks size={24} className="text-white" />
           </span>
           <div>
-            <h2 className="text-xl font-bold leading-8 text-blue-50">প্রশ্ন #{index + 1}</h2>
+            <h2 className="text-xl font-bold leading-8 text-blue-50">{sectionLabel ? `${sectionLabel} · ` : ""}প্রশ্ন #{index + 1}</h2>
             <p className="mt-0.5 text-base text-slate-400">
               প্রশ্ন, চারটি অপশন আর সঠিক উত্তর দিন · এই প্রশ্নটি {effectiveMarks} নম্বরের
             </p>
@@ -103,6 +106,9 @@ export default function QuestionEditor({
             >
               <option value="">সবার জন্য (Common)</option>
               {optionalSubjects.map((subject) => <option key={subject} value={subject}>{subject} (Optional)</option>)}
+              {question.optionalSubject && !optionalSubjects.includes(question.optionalSubject) && (
+                <option value={question.optionalSubject}>{question.optionalSubject} (এই পরীক্ষায় নেই)</option>
+              )}
             </select>
           </label>
         )}

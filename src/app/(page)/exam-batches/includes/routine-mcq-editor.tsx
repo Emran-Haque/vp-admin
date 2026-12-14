@@ -16,6 +16,7 @@ import { Loader, PageLoader } from "@/components/loaders";
 import ErrorState from "@/components/error-state";
 import StepQuestions from "../../mcq/create/includes/step-questions";
 import { normalizeMarks } from "../../mcq/create/includes/marks";
+import { optionalPaperProblems, type OptionalPaper } from "../../mcq/create/includes/sections";
 import type { Question } from "../../mcq/create/includes/types";
 
 const optionLetters = ["A", "B", "C", "D"] as const;
@@ -69,6 +70,15 @@ export default function RoutineMcqEditor({
     );
     originalIds.current = new Set(questionsData.map((q) => q.id));
   }, [questionsData]);
+
+  const defaultMarks = normalizeMarks(exam?.marks_per_question) || "1";
+  const paper: OptionalPaper | undefined = exam?.optional_enabled
+    ? {
+        subjects: exam.optional_subjects,
+        commonMarks: exam.optional_common_marks,
+        choiceMarks: exam.optional_choice_marks,
+      }
+    : undefined;
 
   const persistQuestions = async (): Promise<boolean> => {
     // Delete removed questions.
@@ -131,7 +141,10 @@ export default function RoutineMcqEditor({
     setMessage(null);
     try {
       await persistQuestions();
-      if (publish) {
+      const problems = publish && paper ? optionalPaperProblems(questions, paper, defaultMarks) : [];
+      if (problems.length > 0) {
+        setError(`প্রশ্ন সংরক্ষণ হয়েছে, কিন্তু পরীক্ষা প্রকাশ হয়নি। ${problems.join(" ")}`);
+      } else if (publish) {
         await publishExam(examId).unwrap();
         setMessage("প্রশ্ন সংরক্ষণ করে পরীক্ষা প্রকাশ করা হয়েছে।");
       } else {
@@ -211,8 +224,8 @@ export default function RoutineMcqEditor({
       <section className="rounded-3xl border border-slate-800 bg-slate-900 p-6">
         <StepQuestions
           questions={questions}
-          optionalSubjects={exam?.optional_enabled ? exam.optional_subjects : []}
-          defaultMarks={normalizeMarks(exam?.marks_per_question) || "1"}
+          paper={paper}
+          defaultMarks={defaultMarks}
           onChange={setQuestions}
         />
       </section>
