@@ -36,8 +36,10 @@ export default function AddRoutineExamModal({
   const [negativeMode, setNegativeMode] = useState<NegativeMode>("percentage");
   const [negativeMark, setNegativeMark] = useState("0.25");
   const [negativePercentage, setNegativePercentage] = useState("25");
-  const [optionalEnabled, setOptionalEnabled] = useState(false);
+  // On by default when the batch has Optional; the admin can untick it.
+  const [optionalChoice, setOptionalEnabled] = useState<boolean | null>(null);
   const { data: batch } = useGetExamBatchQuery(batchId);
+  const optionalEnabled = optionalChoice ?? Boolean(batch?.optional_enabled);
   const [error, setError] = useState<string | null>(null);
   const [importRoutine, { isLoading }] = useImportRoutineMutation();
 

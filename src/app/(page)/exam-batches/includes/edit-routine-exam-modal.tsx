@@ -5,6 +5,7 @@ import { AlertTriangle, CalendarClock, X } from "lucide-react";
 import {
   useUpdateExamMutation,
   useUpdateBatchExamMutation,
+  type ExamBatch,
   type ExamBatchExam,
 } from "@/redux/api/examsApi";
 import {
@@ -24,11 +25,27 @@ const dateClass = `${fieldClass} [&::-webkit-calendar-picker-indicator]:cursor-p
 
 /** Edit a routine tile: updates the exam schedule + the routine row metadata
  *  (subject label, planned questions). Questions stay in the MCQ editor. */
+/** The server's Optional refusals, in the admin's language. */
+function optionalErrorText(message: string): string {
+  if (message.includes("locked after an attempt")) {
+    return "কেউ এই পরীক্ষা শুরু করে ফেলেছে, তাই Optional আর বদলানো যাবে না।";
+  }
+  if (message.includes("Move the exam to draft")) {
+    return "পরীক্ষাটি পাবলিশ করা। Optional বদলাতে আগে ড্রাফট করুন।";
+  }
+  if (message.includes("Remove Optional question groups")) {
+    return "Optional বন্ধ করতে আগে Optional বিষয়ের প্রশ্নগুলো মুছুন।";
+  }
+  return message;
+}
+
 export default function EditRoutineExamModal({
+  batch,
   item,
   onClose,
   onSaved,
 }: {
+  batch?: ExamBatch;
   item: ExamBatchExam;
   onClose: () => void;
   onSaved: () => void;
@@ -52,6 +69,12 @@ export default function EditRoutineExamModal({
       ? Number(negativePercentage || 0) !== Number(item.negative_mark_percentage || 0)
       : Number(negativeMark || 0) !== Number(item.negative_mark_per_wrong || 0));
   const needsRegradeConfirm = negativeChanged && item.exam_status === "published";
+  // An exam made from a routine CSV may lack Optional; it can be turned on
+  // here while the exam is still a draft that nobody has started.
+  const showOptional = Boolean(batch?.optional_enabled || item.optional_enabled);
+  const [optionalEnabled, setOptionalEnabled] = useState(Boolean(item.optional_enabled));
+  const optionalChanged = optionalEnabled !== Boolean(item.optional_enabled);
+  const optionalLocked = item.exam_status === "published";
   const [error, setError] = useState<string | null>(null);
   const [updateExam, { isLoading: savingExam }] = useUpdateExamMutation();
   const [updateBatchExam, { isLoading: savingLink }] = useUpdateBatchExamMutation();
@@ -92,6 +115,16 @@ export default function EditRoutineExamModal({
                 negative_mark_percentage: negativePercentage || "0",
               }
             : {}),
+          ...(optionalChanged
+            ? optionalEnabled && batch
+              ? {
+                  optional_enabled: true,
+                  optional_subjects: batch.optional_subjects,
+                  optional_common_marks: batch.optional_common_marks,
+                  optional_choice_marks: batch.optional_choice_marks,
+                }
+              : { optional_enabled: false }
+            : {}),
         },
       }).unwrap();
       await updateBatchExam({
@@ -101,7 +134,7 @@ export default function EditRoutineExamModal({
       }).unwrap();
       onSaved();
     } catch (err) {
-      setError(extractErrorMessage(err));
+      setError(optionalErrorText(extractErrorMessage(err)));
     }
   };
 
@@ -172,6 +205,32 @@ export default function EditRoutineExamModal({
             onPercentageChange={setNegativePercentage}
             fieldClass={fieldClass}
           />
+          {showOptional ? (
+            <label
+              className={`flex items-start gap-2 rounded-xl border border-cyan-500/25 bg-cyan-500/5 p-3 text-sm text-cyan-100 ${
+                optionalLocked ? "opacity-60" : ""
+              }`}
+            >
+              <input
+                checked={optionalEnabled}
+                className="mt-0.5"
+                disabled={optionalLocked}
+                onChange={(event) => setOptionalEnabled(event.target.checked)}
+                type="checkbox"
+              />
+              <span>
+                এই পরীক্ষায় Optional বিষয় থাকবে
+                {batch?.optional_enabled
+                  ? ` (${batch.optional_common_marks} + ${batch.optional_choice_marks} নম্বর)`
+                  : ""}
+                <span className="mt-0.5 block text-xs text-slate-400">
+                  {optionalLocked
+                    ? "পরীক্ষাটি পাবলিশ করা। Optional বদলাতে আগে ড্রাফট করুন।"
+                    : "কেউ পরীক্ষা শুরু করার পর আর বদলানো যাবে না।"}
+                </span>
+              </span>
+            </label>
+          ) : null}
         </div>
 
         {confirmRegrade && needsRegradeConfirm ? (

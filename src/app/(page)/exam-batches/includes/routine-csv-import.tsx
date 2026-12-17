@@ -13,9 +13,12 @@ const bn = (n: number | string) => String(n).replace(/[0-9]/g, (d) => "০১২
  *  preview/confirm, plus a copy/download sample. Questions are added per tile. */
 export default function RoutineCsvImport({
   batchId,
+  batch,
   onImported,
 }: {
   batchId: number;
+  /** The batch, for its Optional setting. */
+  batch?: ExamBatch;
   onImported: (batch: ExamBatch) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -26,6 +29,10 @@ export default function RoutineCsvImport({
   const [copied, setCopied] = useState(false);
   const [importRoutine, { isLoading: isImporting }] = useImportRoutineMutation();
   const [importError, setImportError] = useState<string | null>(null);
+  // CSV rows carry no Optional column: in an Optional batch they get Optional
+  // unless the admin unticks it here.
+  const [useOptional, setUseOptional] = useState(true);
+  const batchHasOptional = Boolean(batch?.optional_enabled);
 
   const handleFile = async (file: File | null) => {
     if (!file) return;
@@ -33,6 +40,7 @@ export default function RoutineCsvImport({
     setErrors([]);
     setImportError(null);
     try {
+      setUseOptional(true);
       const result = await parseRoutineCsv(file);
       setErrors(result.errors);
       setParsed(result.exams.length > 0 ? result.exams : null);
@@ -52,10 +60,14 @@ export default function RoutineCsvImport({
     setImportError(null);
     try {
       // Schedule-only rows have no questions yet, so they stay draft.
-      const { batch } = await importRoutine({ batchId, publish: false, exams: parsed }).unwrap();
+      const exams = parsed.map((exam) => ({
+        ...exam,
+        optional_enabled: batchHasOptional && useOptional,
+      }));
+      const { batch: updated } = await importRoutine({ batchId, publish: false, exams }).unwrap();
       setParsed(null);
       setErrors([]);
-      onImported(batch);
+      onImported(updated);
     } catch (err) {
       setImportError(extractErrorMessage(err));
     }
@@ -146,6 +158,22 @@ export default function RoutineCsvImport({
                   </div>
                 ))}
               </div>
+              {batchHasOptional ? (
+                <label className="mt-3 flex items-start gap-2 rounded-xl border border-cyan-500/25 bg-cyan-500/5 p-3 text-sm text-cyan-100">
+                  <input
+                    checked={useOptional}
+                    className="mt-0.5"
+                    onChange={(event) => setUseOptional(event.target.checked)}
+                    type="checkbox"
+                  />
+                  <span>
+                    এই পরীক্ষাগুলোতে Optional বিষয় থাকবে ({batch?.optional_common_marks} + {batch?.optional_choice_marks} নম্বর)
+                    <span className="mt-0.5 block text-xs text-slate-400">
+                      টিক তুলে দিলে সব প্রশ্ন সবার জন্য সাধারণ প্রশ্ন হবে।
+                    </span>
+                  </span>
+                </label>
+              ) : null}
               {importError ? (
                 <p className="mt-3 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-400">{importError}</p>
               ) : null}

@@ -173,7 +173,7 @@ export default function BatchManageView({
             <h2 className="text-lg font-bold">রুটিন ও পরীক্ষা</h2>
           </div>
           <div className="flex flex-wrap gap-2">
-            <RoutineCsvImport batchId={batchId} onImported={() => {}} />
+            <RoutineCsvImport batch={batch} batchId={batchId} onImported={() => {}} />
             <button type="button" onClick={() => setShowAdd(true)} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-500">
               <Plus size={16} /> ম্যানুয়ালি যোগ করুন
             </button>
@@ -279,6 +279,7 @@ export default function BatchManageView({
 
       {editingRow ? (
         <EditRoutineExamModal
+          batch={batch}
           item={editingRow}
           onClose={() => setEditingRow(null)}
           onSaved={() => {

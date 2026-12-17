@@ -360,6 +360,8 @@ export type ExamBatchExam = {
   note: string;
   subject_label: string;
   planned_questions: number;
+  optional_enabled?: boolean;
+  optional_subjects?: string[];
 };
 
 export type RoutineImportQuestion = {
