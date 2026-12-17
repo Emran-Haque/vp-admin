@@ -10,6 +10,7 @@ import { tallyExamPaper } from "./includes/marks";
 import { questionsToComplete } from "./includes/question-check";
 import { optionalPaperOf, optionalPaperProblems } from "./includes/sections";
 import TipsBox from "./includes/tips-box";
+import { negativeMarkProblem } from "@/lib/negative-mark";
 import WizardFooter from "./includes/wizard-footer";
 import {
   useCreateExamMutation,
@@ -83,6 +84,16 @@ export default function Page() {
     const maxAttempts = Number(basicInfo.maxAttempts);
     if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 20) {
       refuse("পরীক্ষার সুযোগ ১ থেকে ২০-এর মধ্যে একটি পূর্ণ সংখ্যা হতে হবে।");
+      setIsPublishing(false);
+      return;
+    }
+
+    const negativeProblem = negativeMarkProblem(
+      basicInfo.negativeMode,
+      basicInfo.negativeMode === "percentage" ? basicInfo.negativePercentage : basicInfo.negativeMark,
+    );
+    if (negativeProblem) {
+      refuse(negativeProblem);
       setIsPublishing(false);
       return;
     }

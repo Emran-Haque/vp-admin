@@ -14,6 +14,8 @@ import {
   isoToLocalDateTimeInput,
 } from "@/lib/exam-datetime";
 import { extractErrorMessage } from "@/lib/api-error";
+import { negativeMarkProblem, type NegativeMode } from "@/lib/negative-mark";
+import NegativeMarkFields from "./negative-mark-fields";
 
 const fieldClass =
   "w-full rounded-xl border border-slate-800 bg-gray-800 px-4 py-3 text-sm text-blue-50 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/40";
@@ -39,7 +41,17 @@ export default function EditRoutineExamModal({
   const [duration, setDuration] = useState(String(item.duration_minutes));
   const [mark, setMark] = useState(item.marks_per_question);
   const [numQuestions, setNumQuestions] = useState(String(item.planned_questions));
+  const [negativeMode, setNegativeMode] = useState<NegativeMode>(item.negative_marking_mode ?? "flat");
   const [negativeMark, setNegativeMark] = useState(item.negative_mark_per_wrong);
+  const [negativePercentage, setNegativePercentage] = useState(item.negative_mark_percentage ?? "25");
+  // Changing negative marking re-marks every submitted attempt on the server.
+  const [confirmRegrade, setConfirmRegrade] = useState(false);
+  const negativeChanged =
+    negativeMode !== (item.negative_marking_mode ?? "flat") ||
+    (negativeMode === "percentage"
+      ? Number(negativePercentage || 0) !== Number(item.negative_mark_percentage || 0)
+      : Number(negativeMark || 0) !== Number(item.negative_mark_per_wrong || 0));
+  const needsRegradeConfirm = negativeChanged && item.exam_status === "published";
   const [error, setError] = useState<string | null>(null);
   const [updateExam, { isLoading: savingExam }] = useUpdateExamMutation();
   const [updateBatchExam, { isLoading: savingLink }] = useUpdateBatchExamMutation();
@@ -47,6 +59,20 @@ export default function EditRoutineExamModal({
 
   const save = async () => {
     if (!title.trim()) return;
+    if (negativeChanged) {
+      const negativeProblem = negativeMarkProblem(
+        negativeMode,
+        negativeMode === "percentage" ? negativePercentage : negativeMark,
+      );
+      if (negativeProblem) {
+        setError(negativeProblem);
+        return;
+      }
+    }
+    if (needsRegradeConfirm && !confirmRegrade) {
+      setConfirmRegrade(true);
+      return;
+    }
     setError(null);
     try {
       await updateExam({
@@ -58,7 +84,14 @@ export default function EditRoutineExamModal({
           end_time: deadline ? localDateTimeToIso(deadline) ?? null : null,
           duration_minutes: Number(duration) || 30,
           marks_per_question: mark || "1",
-          negative_mark_per_wrong: negativeMark || "0",
+          // Sent only when changed: an untouched exam keeps its marks as they are.
+          ...(negativeChanged
+            ? {
+                negative_marking_mode: negativeMode,
+                negative_mark_per_wrong: negativeMark || "0",
+                negative_mark_percentage: negativePercentage || "0",
+              }
+            : {}),
         },
       }).unwrap();
       await updateBatchExam({
@@ -120,7 +153,7 @@ export default function EditRoutineExamModal({
               <input className={fieldClass} type="number" value={duration} onChange={(e) => setDuration(e.target.value)} />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-2 max-[520px]:grid-cols-1">
+          <div className="grid grid-cols-2 gap-2 max-[520px]:grid-cols-1">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-400">প্রশ্ন সংখ্যা</label>
               <input className={fieldClass} type="number" value={numQuestions} onChange={(e) => setNumQuestions(e.target.value)} />
@@ -129,13 +162,24 @@ export default function EditRoutineExamModal({
               <label className="mb-1.5 block text-xs font-semibold text-slate-400">প্রতি প্রশ্নের নম্বর</label>
               <input className={fieldClass} type="number" step="0.01" value={mark} onChange={(e) => setMark(e.target.value)} />
             </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-400">নেগেটিভ মার্ক</label>
-              <input className={fieldClass} type="number" step="0.01" value={negativeMark} onChange={(e) => setNegativeMark(e.target.value)} />
-            </div>
           </div>
+          <NegativeMarkFields
+            mode={negativeMode}
+            flat={negativeMark}
+            percentage={negativePercentage}
+            onModeChange={setNegativeMode}
+            onFlatChange={setNegativeMark}
+            onPercentageChange={setNegativePercentage}
+            fieldClass={fieldClass}
+          />
         </div>
 
+        {confirmRegrade && needsRegradeConfirm ? (
+          <div className="border-t border-amber-500/30 bg-amber-500/10 px-6 py-3 text-xs text-amber-200">
+            এই পরীক্ষা পাবলিশ করা। নেগেটিভ মার্ক বদলালে যারা আগেই পরীক্ষা দিয়েছে, সবার নম্বর ও র‍্যাঙ্ক নতুন নিয়মে
+            আবার হিসাব হবে। নিশ্চিত হলে আবার &quot;সংরক্ষণ করুন&quot; চাপুন।
+          </div>
+        ) : null}
         <div className="flex justify-end gap-2.5 border-t border-slate-800 px-6 py-4">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-700 bg-slate-800/40 px-4 py-2.5 text-sm font-bold text-slate-300 hover:bg-white/5">
             বাতিল

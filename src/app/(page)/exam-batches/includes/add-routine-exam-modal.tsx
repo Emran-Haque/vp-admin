@@ -5,6 +5,8 @@ import { AlertTriangle, CalendarClock, X } from "lucide-react";
 import { useGetExamBatchQuery, useImportRoutineMutation, type ExamBatch } from "@/redux/api/examsApi";
 import { combineDateTime, localDateTimeToIso } from "@/lib/exam-datetime";
 import { extractErrorMessage } from "@/lib/api-error";
+import { negativeMarkProblem, type NegativeMode } from "@/lib/negative-mark";
+import NegativeMarkFields from "./negative-mark-fields";
 
 const fieldClass =
   "w-full rounded-xl border border-slate-800 bg-gray-800 px-4 py-3 text-sm text-blue-50 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/40";
@@ -30,7 +32,10 @@ export default function AddRoutineExamModal({
   const [duration, setDuration] = useState("30");
   const [mark, setMark] = useState("1");
   const [numQuestions, setNumQuestions] = useState("30");
+  // 25% of each question's own marks: 0.25 on 1 mark, 0.50 on 2 marks.
+  const [negativeMode, setNegativeMode] = useState<NegativeMode>("percentage");
   const [negativeMark, setNegativeMark] = useState("0.25");
+  const [negativePercentage, setNegativePercentage] = useState("25");
   const [optionalEnabled, setOptionalEnabled] = useState(false);
   const { data: batch } = useGetExamBatchQuery(batchId);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +43,14 @@ export default function AddRoutineExamModal({
 
   const save = async () => {
     if (!title.trim()) return;
+    const negativeProblem = negativeMarkProblem(
+      negativeMode,
+      negativeMode === "percentage" ? negativePercentage : negativeMark,
+    );
+    if (negativeProblem) {
+      setError(negativeProblem);
+      return;
+    }
     setError(null);
     try {
       const { batch } = await importRoutine({
@@ -54,7 +67,9 @@ export default function AddRoutineExamModal({
             duration_minutes: Number(duration) || 30,
             marks_per_question: mark || "1",
             planned_questions: Number(numQuestions) || 0,
+            negative_marking_mode: negativeMode,
             negative_mark_per_wrong: negativeMark || "0",
+            negative_mark_percentage: negativePercentage || "0",
             questions: [],
           },
         ],
@@ -119,7 +134,7 @@ export default function AddRoutineExamModal({
               <input className={fieldClass} type="number" value={duration} onChange={(e) => setDuration(e.target.value)} />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-2 max-[520px]:grid-cols-1">
+          <div className="grid grid-cols-2 gap-2 max-[520px]:grid-cols-1">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-400">প্রশ্ন সংখ্যা</label>
               <input className={fieldClass} type="number" value={numQuestions} onChange={(e) => setNumQuestions(e.target.value)} />
@@ -128,11 +143,16 @@ export default function AddRoutineExamModal({
               <label className="mb-1.5 block text-xs font-semibold text-slate-400">প্রতি প্রশ্নের নম্বর</label>
               <input className={fieldClass} type="number" step="0.01" value={mark} onChange={(e) => setMark(e.target.value)} />
             </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-400">নেগেটিভ মার্ক</label>
-              <input className={fieldClass} type="number" step="0.01" value={negativeMark} onChange={(e) => setNegativeMark(e.target.value)} />
-            </div>
           </div>
+          <NegativeMarkFields
+            mode={negativeMode}
+            flat={negativeMark}
+            percentage={negativePercentage}
+            onModeChange={setNegativeMode}
+            onFlatChange={setNegativeMark}
+            onPercentageChange={setNegativePercentage}
+            fieldClass={fieldClass}
+          />
           <p className="text-xs text-slate-500">
             সংরক্ষণের পর রুটিনের সারি থেকে &quot;প্রশ্ন যোগ করুন&quot; চেপে প্রশ্ন (ম্যানুয়ালি বা CSV) যোগ করে প্রকাশ করুন।
           </p>

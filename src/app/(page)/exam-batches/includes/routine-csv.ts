@@ -1,6 +1,7 @@
 import Papa from "papaparse";
 import { combineDateTime, localDateTimeToIso } from "@/lib/exam-datetime";
 import type { RoutineImportExam } from "@/redux/api/examsApi";
+import { negativeMarkProblem } from "@/lib/negative-mark";
 
 /** Header aliases so admins can use English or Bengali column names. One CSV
  *  row = one routine exam (schedule only; questions are added per tile later). */
@@ -101,6 +102,11 @@ export function parseRoutineCsv(file: File): Promise<RoutineParseResult> {
           const endRaw = (row.end_time || "").trim();
           const negativeMode = readNegativeMode(row.negative_mode || "");
           const negativeRaw = (row.negative || "").trim();
+          const negativeProblem = negativeMarkProblem(negativeMode, negativeRaw);
+          if (negativeProblem) {
+            errors.push(`সারি ${index + 2}: ${negativeProblem}`);
+            return;
+          }
           exams.push({
             title,
             subject_label: (row.subject || "").trim(),

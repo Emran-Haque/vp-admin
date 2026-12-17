@@ -12,6 +12,7 @@ import { normalizeMarks, tallyExamPaper } from "../../create/includes/marks";
 import { questionsToComplete } from "../../create/includes/question-check";
 import { optionalPaperOf, optionalPaperProblems } from "../../create/includes/sections";
 import TipsBox from "../../create/includes/tips-box";
+import { negativeMarkProblem } from "@/lib/negative-mark";
 import EditWizardFooter from "./includes/edit-wizard-footer";
 import {
   useGetExamQuery,
@@ -203,6 +204,28 @@ export default function Page() {
       setSaveMessage(null);
       setSaveError(incomplete);
       // The same message twice in a row triggers no effect, so scroll here.
+      requestAnimationFrame(() => outcomeRef.current?.scrollIntoView({ block: "center" }));
+      return;
+    }
+
+    // Only a value the admin just typed is refused: an exam already saved with
+    // a doubtful value can still have its other fields edited. Changing that
+    // value re-marks every attempt, which is the client's call, not ours.
+    const negativeValue =
+      basicInfo.negativeMode === "percentage" ? basicInfo.negativePercentage : basicInfo.negativeMark;
+    const savedNegativeValue =
+      basicInfo.negativeMode === "percentage"
+        ? exam?.negative_mark_percentage
+        : exam?.negative_mark_per_wrong;
+    const negativeTouched =
+      basicInfo.negativeMode !== (exam?.negative_marking_mode ?? "flat") ||
+      Number(negativeValue || 0) !== Number(savedNegativeValue || 0);
+    const negativeProblem = negativeTouched
+      ? negativeMarkProblem(basicInfo.negativeMode, negativeValue)
+      : null;
+    if (negativeProblem) {
+      setSaveMessage(null);
+      setSaveError(negativeProblem);
       requestAnimationFrame(() => outcomeRef.current?.scrollIntoView({ block: "center" }));
       return;
     }

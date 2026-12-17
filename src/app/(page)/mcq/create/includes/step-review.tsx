@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Eye, ListChecks, AlertTriangle, CheckCircle2, Megaphone, Trophy, Clock, CalendarClock } from "lucide-react";
 import { optionalPaperOf, optionalPaperProblems } from "./sections";
+import { tallyExamPaper } from "./marks";
+import { negativeMarkLabel } from "@/lib/negative-mark";
 import type { ExamBasicInfo, Question } from "./types";
 
 function formatLocalDateTime(value: string): string {
@@ -23,12 +25,23 @@ type Props = {
 };
 
 export default function StepReview({ basicInfo, questions, published, savedAsDraft, unfinishedExamId, isPublishing, error }: Props) {
+  const studentPaper = tallyExamPaper(questions, basicInfo);
   const previewStats: { label: string; value: string }[] = [
     { label: "বিষয়", value: basicInfo.subjectName || "—" },
     { label: "সময়", value: basicInfo.duration ? `${basicInfo.duration} মিনিট` : "—" },
-    { label: "প্রশ্ন", value: `${questions.length} টি` },
+    // Optional paper: a student answers Common + one subject, not every
+    // question added, so the count and full marks are per student.
+    basicInfo.optionalEnabled
+      ? {
+          label: "শিক্ষার্থী পাবে",
+          value: `${studentPaper.questionCount} টি প্রশ্ন · ${studentPaper.total} নম্বর`,
+        }
+      : { label: "প্রশ্ন", value: `${questions.length} টি` },
     { label: "পরীক্ষার সুযোগ", value: `${basicInfo.maxAttempts || "1"} বার` },
-    { label: "নেগেটিভ", value: basicInfo.negativeMark || "0" },
+    {
+      label: "নেগেটিভ",
+      value: negativeMarkLabel(basicInfo.negativeMode, basicInfo.negativeMark, basicInfo.negativePercentage),
+    },
   ];
 
   if (published || savedAsDraft) {
@@ -178,7 +191,11 @@ export default function StepReview({ basicInfo, questions, published, savedAsDra
           </span>
           <div>
             <h2 className="text-xl font-bold leading-8 text-blue-50">প্রশ্নসমূহ</h2>
-            <p className="mt-0.5 text-base text-slate-400">{questions.length} টি প্রশ্ন</p>
+            <p className="mt-0.5 text-base text-slate-400">
+              {basicInfo.optionalEnabled
+                ? `সব বিষয় মিলিয়ে ${questions.length} টি প্রশ্ন যোগ করা হয়েছে — শিক্ষার্থী পাবে ${studentPaper.questionCount} টি`
+                : `${questions.length} টি প্রশ্ন`}
+            </p>
           </div>
         </div>
 

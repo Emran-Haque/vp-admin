@@ -10,6 +10,7 @@ import {
   Trophy,
 } from "lucide-react";
 import type { ExamBasicInfo } from "./types";
+import { negativeMarkLabel } from "@/lib/negative-mark";
 
 function formatLocalDateTime(value: string): string {
   if (!value) return "সেট করা হয়নি";
@@ -38,7 +39,11 @@ export default function ExamSummary({
     { icon: FileText, label: "নাম", value: value.name || "—" },
     { icon: Sparkles, label: "বিষয়", value: value.subjectName || "—" },
     { icon: Clock, label: "সময়", value: value.duration ? `${value.duration} মিনিট` : "—" },
-    { icon: ListChecks, label: "প্রশ্ন", value: `${questionCount} টি` },
+    {
+      icon: ListChecks,
+      label: value.optionalEnabled ? "প্রশ্ন (প্রতি শিক্ষার্থী)" : "প্রশ্ন",
+      value: `${questionCount} টি`,
+    },
     {
       icon: ListChecks,
       label: "মোট নম্বর",
@@ -54,10 +59,7 @@ export default function ExamSummary({
     {
       icon: TriangleAlert,
       label: "নেগেটিভ",
-      value:
-        value.negativeMode === "percentage"
-          ? `${value.negativePercentage || "0"}% (প্রশ্নের নম্বরের)`
-          : `${value.negativeMark || "0"} (প্রতি ভুলে)`,
+      value: negativeMarkLabel(value.negativeMode, value.negativeMark, value.negativePercentage),
     },
     { icon: Calendar, label: "শুরু", value: dateValue },
     { icon: Clock, label: "ডেডলাইন", value: formatLocalDateTime(value.deadline) },

@@ -4,6 +4,7 @@ import { ClipboardList, Clock, Megaphone, Trophy } from "lucide-react";
 import { useGetCoursesQuery } from "@/redux/api/coursesApi";
 import { useGetCourseSubjectsQuery } from "@/redux/api/courseSubjectsApi";
 import type { ExamBasicInfo, ExamStatus } from "./types";
+import { negativeMarkProblem } from "@/lib/negative-mark";
 
 type Props = {
   value: ExamBasicInfo;
@@ -280,6 +281,11 @@ export default function StepBasicInfo({ value, onChange, showStatus = true }: Pr
               চবি C ইউনিটের নিয়ম: ২৫% — ১ নম্বরের প্রশ্নে ভুল হলে ০.২৫ এবং ২ নম্বরের প্রশ্নে ভুল
               হলে ০.৫০ কাটা যাবে। 0 দিলে নেগেটিভ মার্কিং থাকবে না।
             </p>
+            {negativeMarkProblem("percentage", value.negativePercentage) ? (
+              <p className="mt-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+                {negativeMarkProblem("percentage", value.negativePercentage)}
+              </p>
+            ) : null}
           </div>
         ) : (
           <div>
