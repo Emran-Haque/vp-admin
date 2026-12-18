@@ -123,6 +123,8 @@ export type OfflineMarkRow = {
   student_image?: string | null;
   /** False when the student has left the batch since their row was entered. */
   is_enrolled: boolean;
+  /** Joined after the exam date: marks may be given, but are not required. */
+  joined_after_exam?: boolean;
   entered: boolean;
   is_present: boolean | null;
   obtained_marks: string | null;

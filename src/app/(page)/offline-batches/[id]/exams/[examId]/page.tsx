@@ -278,6 +278,9 @@ export default function Page() {
     setDrafts((current) => {
       const copy = { ...current };
       for (const row of rows) {
+        // Joined after the exam: blank means "did not sit it here", not absent
+        // (absent would put them on the guardians' absent SMS).
+        if (row.joined_after_exam) continue;
         const draft = copy[row.student] ?? draftFromRow(row);
         if (draft.present === null) copy[row.student] = { ...draft, present: false };
       }
@@ -314,6 +317,7 @@ export default function Page() {
   let entered = 0;
   let absent = 0;
   for (const row of rows) {
+    if (row.joined_after_exam) continue; // optional rows are not owed
     const draft = displayed(row);
     if (draft.present === false) {
       entered += 1;
@@ -322,7 +326,7 @@ export default function Page() {
       entered += 1;
     }
   }
-  const eligible = rows.filter((row) => row.is_enrolled).length;
+  const eligible = rows.filter((row) => row.is_enrolled && !row.joined_after_exam).length;
   const errorCount = Object.keys(rowErrors).length;
   const sendable = new Set(Object.keys(sendableNow).map(Number));
   const incomplete = Object.keys(drafts).filter(
@@ -437,6 +441,11 @@ export default function Page() {
                         {row.name}
                         {!row.is_enrolled && (
                           <span className="block text-[11px] text-amber-400">এখন আর ব্যাচে নেই</span>
+                        )}
+                        {row.joined_after_exam && (
+                          <span className="block text-[11px] text-sky-400">
+                            পরীক্ষার পরে ভর্তি · নম্বর দেওয়া ঐচ্ছিক
+                          </span>
                         )}
                       </div>
                     </div>
