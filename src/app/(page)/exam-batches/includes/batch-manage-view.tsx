@@ -212,7 +212,7 @@ export default function BatchManageView({
                         <td className="px-3 py-3 text-slate-300">
                           <p>{formatSchedule(item)}</p>
                           <p className="mt-0.5 text-xs text-slate-500">
-                            {bn(item.duration_minutes)} মিনিট{deadline ? ` · ডেডলাইন ${deadline}` : ""}
+                            {bn(item.duration_minutes)} মিনিট · সর্বোচ্চ {bn(item.max_attempts ?? 1)} বার{deadline ? ` · ডেডলাইন ${deadline}` : ""}
                           </p>
                         </td>
                         <td className="px-3 py-3 text-slate-300">

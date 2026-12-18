@@ -80,6 +80,7 @@ export default function BatchCard({
             <CalendarClock size={13} /> {batch.start_date || "শুরু নেই"} – {batch.end_date || "শেষ নেই"}
           </span>
           <span className="rounded-full border border-slate-800 bg-gray-900/60 px-3 py-1.5">{bn(batch.exam_count)} পরীক্ষা</span>
+          <span className="rounded-full border border-slate-800 bg-gray-900/60 px-3 py-1.5">প্রতি পরীক্ষা {bn(batch.default_mcq_attempts ?? 1)} বার</span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-800 bg-gray-900/60 px-3 py-1.5">
             <Users size={13} /> {bn(batch.enrolled_count)}
           </span>

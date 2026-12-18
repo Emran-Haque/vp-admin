@@ -353,6 +353,8 @@ export type ExamBatchExam = {
   total_questions: number;
   total_marks: string;
   duration_minutes: number;
+  /** How many times a student may take this exam. */
+  max_attempts?: number;
   marks_per_question: string;
   negative_mark_per_wrong: string;
   negative_marking_mode: NegativeMarkingMode;
@@ -405,6 +407,8 @@ export type ExamBatch = {
   optional_subjects: string[];
   optional_common_marks: string;
   optional_choice_marks: string;
+  /** Attempts each exam in the batch allows; changing it sets them all. */
+  default_mcq_attempts: number;
   slug: string;
   description: string;
   short_description: string;
@@ -445,7 +449,7 @@ export type ExamBatchInput = Partial<
     | "routine_note"
     | "includes_title"
   >
-> & { title: string; includes?: IncludePayloadItem[]; unit_ids?: number[]; optional_enabled?: boolean; optional_subjects?: string[]; optional_common_marks?: string; optional_choice_marks?: string };
+> & { title: string; includes?: IncludePayloadItem[]; unit_ids?: number[]; optional_enabled?: boolean; optional_subjects?: string[]; optional_common_marks?: string; optional_choice_marks?: string; default_mcq_attempts?: string | number };
 
 export type ExamBatchJoinRequest = {
   id: number;

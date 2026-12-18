@@ -38,6 +38,7 @@ type BatchForm = {
   optional_subjects: string[];
   optional_common_marks: string;
   optional_choice_marks: string;
+  default_mcq_attempts: string;
   title: string;
   short_description: string;
   description: string;
@@ -58,6 +59,7 @@ const emptyForm: BatchForm = {
   optional_subjects: [],
   optional_common_marks: "80",
   optional_choice_marks: "20",
+  default_mcq_attempts: "1",
   title: "",
   short_description: "",
   description: "",
@@ -80,6 +82,7 @@ function formFromBatch(batch: ExamBatch): BatchForm {
     optional_subjects: batch.optional_subjects ?? [],
     optional_common_marks: batch.optional_common_marks ?? "80",
     optional_choice_marks: batch.optional_choice_marks ?? "20",
+    default_mcq_attempts: String(batch.default_mcq_attempts ?? 1),
     title: batch.title,
     short_description: batch.short_description || "",
     description: batch.description || "",
@@ -150,6 +153,11 @@ export default function BatchFormModal({
     const offer = form.is_free
       ? { salePrice: 0, discountAmount: 0 }
       : offerPreview(form.price, form.discount_amount);
+    const attempts = Number(form.default_mcq_attempts);
+    if (!Number.isInteger(attempts) || attempts < 1 || attempts > 20) {
+      setError("প্রতিটি পরীক্ষা কতবার দেওয়া যাবে — ১ থেকে ২০ এর মধ্যে একটি সংখ্যা দিন।");
+      return;
+    }
     if (!form.is_free && !(offer.salePrice > 0)) {
       setError("ব্যাচের দাম দিন। ফ্রি ব্যাচ হলে \"ফ্রি ব্যাচ\" টিক দিন।");
       return;
@@ -166,6 +174,7 @@ export default function BatchFormModal({
         fd.append("optional_subjects", JSON.stringify(form.optional_subjects));
         fd.append("optional_common_marks", form.optional_common_marks);
         fd.append("optional_choice_marks", form.optional_choice_marks);
+        fd.append("default_mcq_attempts", String(attempts));
         fd.append("short_description", form.short_description);
         fd.append("description", form.description);
         fd.append("promo_video_url", form.promo_video_url);
@@ -186,6 +195,7 @@ export default function BatchFormModal({
       } else {
         const payload = {
           ...form,
+          default_mcq_attempts: attempts,
           // Form-only switch (undefined is dropped from the JSON body); the
           // API stores a free batch as price 0.
           is_free: undefined,
@@ -258,6 +268,15 @@ export default function BatchFormModal({
               <div className="flex gap-2"><input className={fieldClass} value={newOptionalSubject} onChange={(event) => setNewOptionalSubject(event.target.value)} placeholder="Optional বিষয়ের নাম" /><button type="button" className="rounded-lg bg-blue-600 px-3" onClick={() => { const name = newOptionalSubject.trim(); if (name && !form.optional_subjects.some((subject) => subject.toLowerCase() === name.toLowerCase())) set("optional_subjects", [...form.optional_subjects, name]); setNewOptionalSubject(""); }}>যোগ</button></div>
               <div className="flex flex-wrap gap-2">{form.optional_subjects.map((subject) => <button type="button" key={subject} className="rounded-full bg-slate-700 px-3 py-1 text-xs" onClick={() => set("optional_subjects", form.optional_subjects.filter((item) => item !== subject))}>{subject} ×</button>)}</div>
             </div>}
+          </div>
+          <div className="rounded-xl border border-slate-800 p-4 text-blue-50">
+            <label className="block text-sm font-bold">
+              প্রতিটি পরীক্ষা কতবার দেওয়া যাবে
+              <input className={`${fieldClass} mt-2`} type="number" min="1" max="20" step="1" value={form.default_mcq_attempts} onChange={(event) => set("default_mcq_attempts", event.target.value)} />
+            </label>
+            <p className="mt-2 text-xs leading-5 text-slate-400">
+              সংখ্যা বদলালে এই ব্যাচের সব অনলাইন পরীক্ষায় একসাথে বসবে; রুটিনে নতুন পরীক্ষাও এটাই পাবে। প্রথমবারের ফলাফলই মেধাক্রমে যায়, পরেরগুলো শুধু অনুশীলন।
+            </p>
           </div>
 
           <div>
