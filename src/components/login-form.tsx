@@ -48,6 +48,9 @@ function describeLoginError(error: unknown): string {
       return "সার্ভারে সংযোগ হচ্ছে না। backend চালু আছে কিনা দেখুন।";
     }
     if (status === 400 || status === 401) return "ইমেইল অথবা পাসওয়ার্ড সঠিক নয়।";
+    if (status === 429) {
+      return "অনেকবার ভুল পাসওয়ার্ড দেওয়া হয়েছে। ১৫ মিনিট পরে আবার চেষ্টা করুন।";
+    }
     if (typeof status === "number" && status >= 500) {
       return "সার্ভারে সমস্যা হয়েছে। একটু পরে আবার চেষ্টা করুন।";
     }
