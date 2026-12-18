@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { Loader } from "@/components/loaders";
+import { getMediaUrl } from "@/redux/api/baseApi";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -100,7 +101,7 @@ export default function QuestionImageInput({
           ) : (
             <LoadablePreviewImage
               alt={imageAltText || "প্রশ্নের ছবির প্রিভিউ"}
-              src={imageUrl ?? ""}
+              src={getMediaUrl(imageUrl) ?? ""}
             />
           )}
           <label className="mt-3 block text-xs font-semibold text-slate-300">
@@ -130,6 +131,15 @@ function LocalImagePreview({ file, alt }: { file: File; alt: string }) {
 
 function LoadablePreviewImage({ src, alt }: { src: string; alt: string }) {
   const [status, setStatus] = useState<"loading" | "loaded" | "error">("loading");
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  // A picture already in the browser cache can finish before React listens
+  // for its load event; without this check the spinner would never go away.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!img?.complete) return;
+    setStatus(img.naturalWidth > 0 ? "loaded" : "error");
+  }, [src]);
 
   return (
     <div className="relative grid min-h-40 place-items-center overflow-hidden rounded-xl border border-slate-700 bg-white">
@@ -148,6 +158,7 @@ function LoadablePreviewImage({ src, alt }: { src: string; alt: string }) {
         className={`max-h-80 w-full object-contain ${status === "error" ? "hidden" : "block"}`}
         onError={() => setStatus("error")}
         onLoad={() => setStatus("loaded")}
+        ref={imgRef}
         src={src}
       />
     </div>
