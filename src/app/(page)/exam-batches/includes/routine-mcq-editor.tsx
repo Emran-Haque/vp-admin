@@ -5,13 +5,12 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, Save, Send } from "lucide-react
 import {
   useGetExamQuery,
   useGetExamQuestionsQuery,
-  useAddExamQuestionMutation,
-  useUpdateQuestionMutation,
+  useSaveExamQuestionsMutation,
   useUpdateQuestionImageMutation,
-  useDeleteQuestionMutation,
   usePublishExamMutation,
+  type SaveExamQuestionsError,
 } from "@/redux/api/examsApi";
-import { extractErrorMessage } from "@/lib/api-error";
+import { extractErrorMessage, getApiErrorStatus } from "@/lib/api-error";
 import { Loader, PageLoader } from "@/components/loaders";
 import ErrorState from "@/components/error-state";
 import StepQuestions from "../../mcq/create/includes/step-questions";
@@ -19,13 +18,20 @@ import { normalizeMarks } from "../../mcq/create/includes/marks";
 import { questionsToComplete } from "../../mcq/create/includes/question-check";
 import { optionalPaperProblems, type OptionalPaper } from "../../mcq/create/includes/sections";
 import type { Question } from "../../mcq/create/includes/types";
-
-const optionLetters = ["A", "B", "C", "D"] as const;
-const isPersisted = (id: string) => /^\d+$/.test(id);
+import { describeRefusal, fingerprint, planSave, questionLabel } from "./question-save";
 
 /** A minimal, questions-only MCQ editor for a batch routine exam: just add
  *  questions (manual or CSV) and publish — schedule/marks already come from the
  *  routine, so none of the course-exam fields are shown here. */
+function snapshot(questions: Question[], optionalEnabled: boolean): Map<string, string> {
+  return new Map(
+    questions
+      .filter((q) => q.text.trim())
+      .map((q, i) => [q.id, fingerprint(q, optionalEnabled, i + 1)] as const)
+      .filter(([id]) => /^\d+$/.test(id)),
+  );
+}
+
 export default function RoutineMcqEditor({
   examId,
   examTitle,
@@ -37,25 +43,27 @@ export default function RoutineMcqEditor({
 }) {
   const { data: exam, isLoading: examLoading } = useGetExamQuery(examId);
   const { data: questionsData, isLoading: questionsLoading } = useGetExamQuestionsQuery(examId);
-  const [addQuestion] = useAddExamQuestionMutation();
-  const [updateQuestion] = useUpdateQuestionMutation();
+  const [saveExamQuestions] = useSaveExamQuestionsMutation();
   const [updateQuestionImage] = useUpdateQuestionImageMutation();
-  const [deleteQuestion] = useDeleteQuestionMutation();
   const [publishExam] = usePublishExamMutation();
 
   const [questions, setQuestions] = useState<Question[]>([]);
   const [busyAction, setBusyAction] = useState<"save" | "publish" | null>(null);
   const busy = busyAction !== null;
+  const [progress, setProgress] = useState("সংরক্ষণ করা হচ্ছে…");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [problemIds, setProblemIds] = useState<ReadonlySet<string>>(new Set());
+  const [focus, setFocus] = useState<{ id: string } | null>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
-  const originalIds = useRef<Set<number>>(new Set());
+  /** Each saved question as the server has it, to send only what changed. */
+  const savedState = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
-    if (initialized.current || !questionsData) return;
+    if (initialized.current || !questionsData || !exam) return;
     initialized.current = true;
-    setQuestions(
-      questionsData.map((q) => ({
+    const loaded: Question[] = questionsData.map((q) => ({
         id: String(q.id),
         text: q.question_text,
         imageUrl: q.image,
@@ -67,10 +75,14 @@ export default function RoutineMcqEditor({
         explanation: q.explanation,
         optionalSubject: q.optional_subject ?? "",
         marks: normalizeMarks(q.marks),
-      })),
-    );
-    originalIds.current = new Set(questionsData.map((q) => q.id));
-  }, [questionsData]);
+      }));
+    setQuestions(loaded);
+    savedState.current = snapshot(loaded, Boolean(exam?.optional_enabled));
+  }, [questionsData, exam]);
+
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [error]);
 
   const defaultMarks = normalizeMarks(exam?.marks_per_question) || "1";
   const paper: OptionalPaper | undefined = exam?.optional_enabled
@@ -81,58 +93,77 @@ export default function RoutineMcqEditor({
       }
     : undefined;
 
+  /**
+   * One request for all the text (all of it saved, or none), then pictures.
+   * Returns false, with the problem shown, when the paper was refused.
+   */
   const persistQuestions = async (): Promise<boolean> => {
-    // Delete removed questions.
-    const currentIds = new Set(questions.filter((q) => isPersisted(q.id)).map((q) => Number(q.id)));
-    for (const id of [...originalIds.current].filter((id) => !currentIds.has(id))) {
-      await deleteQuestion(id).unwrap();
-    }
-    // Create / update the rest, keeping order.
-    const savedIds = new Set<number>();
-    const savedQuestions: Question[] = [];
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
-      if (!q.text.trim()) continue;
-      const data = {
-        question_text: q.text,
-        image_alt_text: q.imageAltText,
-        ...(q.removeImage && !q.imageFile ? { image: null } : {}),
-        option_a: q.options[0] ?? "",
-        option_b: q.options[1] ?? "",
-        option_c: q.options[2] ?? "",
-        option_d: q.options[3] ?? "",
-        correct_option: optionLetters[q.correctIndex ?? 0],
-        explanation: q.explanation,
-        optional_subject: exam?.optional_enabled ? (q.optionalSubject ?? "") : "",
-        // Blank means "use this exam's default" — resolved server-side.
-        ...(q.marks.trim() ? { marks: q.marks.trim() } : {}),
-        order: i + 1,
-      };
-      let savedQuestion;
-      if (isPersisted(q.id)) {
-        savedQuestion = await updateQuestion({ id: Number(q.id), data }).unwrap();
-      } else {
-        savedQuestion = await addQuestion({ examId, data }).unwrap();
+    const optionalEnabled = Boolean(exam?.optional_enabled);
+    const plan = planSave(questions, savedState.current, optionalEnabled);
+    let current = questions;
+    if (plan.items.length > 0 || plan.remove.length > 0) {
+      setProgress(`${plan.items.length + plan.remove.length}টি পরিবর্তন সংরক্ষণ হচ্ছে…`);
+      let result;
+      try {
+        result = await saveExamQuestions({ examId, questions: plan.items, delete: plan.remove }).unwrap();
+      } catch (err) {
+        if (getApiErrorStatus(err) !== 400) {
+          const reason = extractErrorMessage(err);
+          throw new Error(`${reason} কিছুই সংরক্ষণ হয়নি — আবার চেষ্টা করুন।`);
+        }
+        const refusal = describeRefusal(
+          (err as { data?: SaveExamQuestionsError }).data,
+          plan.localIds,
+          questions,
+          Boolean(paper),
+        );
+        setProblemIds(new Set(refusal.problemIds));
+        if (refusal.problemIds[0]) setFocus({ id: refusal.problemIds[0] });
+        setError(refusal.message);
+        return false;
       }
-      if (q.imageFile) {
-        savedQuestion = await updateQuestionImage({
-          id: savedQuestion.id,
-          file: q.imageFile,
-          altText: q.imageAltText,
-        }).unwrap();
-      }
-      savedIds.add(savedQuestion.id);
-      savedQuestions.push({
-        ...q,
-        id: String(savedQuestion.id),
-        imageUrl: savedQuestion.image,
-        imageFile: null,
-        imageAltText: savedQuestion.image_alt_text,
-        removeImage: false,
-      });
+      // New questions get their server id; everything else stays as typed.
+      const newIds = new Map(plan.localIds.map((localId, i) => [localId, String(result.questions[i].id)]));
+      const byId = new Map(result.questions.map((q) => [String(q.id), q]));
+      current = questions
+        .filter((q) => q.text.trim())
+        .map((q) => {
+          const id = newIds.get(q.id) ?? q.id;
+          const fresh = byId.get(id);
+          return fresh
+            ? { ...q, id, imageUrl: fresh.image, imageAltText: fresh.image_alt_text, removeImage: false }
+            : { ...q, id };
+        });
+    } else {
+      current = questions.filter((q) => q.text.trim());
     }
-    originalIds.current = savedIds;
-    setQuestions(savedQuestions);
+    setProblemIds(new Set());
+    setQuestions(current);
+    savedState.current = snapshot(current, optionalEnabled);
+
+    // Pictures go one by one after the text: a failed one does not undo the rest.
+    const withImage = current.filter((q) => q.imageFile);
+    const failed: string[] = [];
+    for (let i = 0; i < withImage.length; i++) {
+      const q = withImage[i];
+      setProgress(`ছবি আপলোড হচ্ছে… (${i + 1}/${withImage.length})`);
+      try {
+        const uploaded = await updateQuestionImage({ id: Number(q.id), file: q.imageFile!, altText: q.imageAltText }).unwrap();
+        current = current.map((item) =>
+          item.id === q.id ? { ...item, imageUrl: uploaded.image, imageFile: null, imageAltText: uploaded.image_alt_text } : item,
+        );
+      } catch {
+        failed.push(q.id);
+      }
+    }
+    if (withImage.length > 0) setQuestions(current);
+    if (failed.length > 0) {
+      setProblemIds(new Set(failed));
+      setFocus({ id: failed[0] });
+      const names = failed.map((id) => questionLabel(current, id, Boolean(paper))).join(", ");
+      setError(`প্রশ্নের লেখা সংরক্ষণ হয়েছে, কিন্তু ${names}-এর ছবি আপলোড হয়নি। আবার সংরক্ষণ করলে শুধু ছবিগুলো আবার যাবে।`);
+      return false;
+    }
     return true;
   };
 
@@ -147,10 +178,11 @@ export default function RoutineMcqEditor({
       return;
     }
     setBusyAction(publish ? "publish" : "save");
+    setProgress("সংরক্ষণ করা হচ্ছে…");
     setError(null);
     setMessage(null);
     try {
-      await persistQuestions();
+      if (!(await persistQuestions())) return;
       const problems = publish && paper ? optionalPaperProblems(questions, paper, defaultMarks) : [];
       if (problems.length > 0) {
         setError(`প্রশ্ন সংরক্ষণ হয়েছে, কিন্তু পরীক্ষা প্রকাশ হয়নি। ${problems.join(" ")}`);
@@ -161,7 +193,7 @@ export default function RoutineMcqEditor({
         setMessage("প্রশ্ন সংরক্ষণ করা হয়েছে।");
       }
     } catch (err) {
-      setError(extractErrorMessage(err));
+      setError(err instanceof Error ? err.message : extractErrorMessage(err));
     } finally {
       setBusyAction(null);
     }
@@ -216,7 +248,7 @@ export default function RoutineMcqEditor({
       </section>
 
       {error ? (
-        <div className="flex items-start gap-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-4">
+        <div ref={errorRef} className="flex items-start gap-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-4">
           <AlertTriangle size={18} className="mt-0.5 shrink-0 text-red-500" />
           <p className="text-sm text-red-400">{error}</p>
         </div>
@@ -228,7 +260,7 @@ export default function RoutineMcqEditor({
         </div>
       ) : null}
       {busy ? (
-        <p className="rounded-2xl border border-slate-800 bg-slate-900 p-3 text-center text-sm text-slate-400">সংরক্ষণ করা হচ্ছে…</p>
+        <p className="rounded-2xl border border-slate-800 bg-slate-900 p-3 text-center text-sm text-slate-400">{progress}</p>
       ) : null}
 
       <section className="rounded-3xl border border-slate-800 bg-slate-900 p-6">
@@ -237,6 +269,8 @@ export default function RoutineMcqEditor({
           paper={paper}
           defaultMarks={defaultMarks}
           onChange={setQuestions}
+          problemIds={problemIds}
+          focus={focus}
         />
       </section>
     </div>

@@ -206,6 +206,16 @@ export type CreateExamQuestionInput = Omit<ExamQuestion, "id" | "exam" | "marks"
 export type UpdateExamQuestionInput = Partial<CreateExamQuestionInput> & {
   image?: null;
 };
+/** One item of a bulk save: a new question, or with `id` an edited one. */
+export type SaveExamQuestionInput = UpdateExamQuestionInput & { id?: number };
+
+/** A refused bulk save: errors by item position, and which positions failed. */
+export type SaveExamQuestionsError = {
+  detail?: string;
+  question_indexes?: number[];
+  questions?: Record<string, Record<string, string[] | string>> | string;
+  delete?: string;
+};
 
 /** Quiz as nested read-only inside a CourseClass (session) response. */
 export type ClassQuiz = {
@@ -601,6 +611,26 @@ export const examsApi = baseApi.injectEndpoints({
         "ExamAttempts",
       ],
     }),
+    /**
+     * The whole paper's changes in one request: new questions, edited ones
+     * (with `id`) and removed ids. All of it is saved or none of it; a refusal
+     * says which items (by position in `questions`) were wrong.
+     */
+    saveExamQuestions: builder.mutation<
+      { questions: ExamQuestion[] },
+      { examId: number; questions: SaveExamQuestionInput[]; delete: number[] }
+    >({
+      query: ({ examId, questions, delete: remove }) => ({
+        url: `admin/exams/${examId}/save-questions/`,
+        method: "POST",
+        body: { questions, delete: remove },
+      }),
+      invalidatesTags: (_result, _error, { examId }) => [
+        { type: "ExamQuestions", id: examId },
+        { type: "Exams", id: examId },
+        "ExamAttempts",
+      ],
+    }),
     updateQuestion: builder.mutation<ExamQuestion, { id: number; data: UpdateExamQuestionInput }>({
       query: ({ id, data }) => ({ url: `admin/questions/${id}/`, method: "PATCH", body: data }),
       invalidatesTags: ["ExamQuestions", "ExamAttempts", "Exams"],
@@ -850,6 +880,7 @@ export const {
   useLazyGetExamQuestionsQuery,
   useAddExamQuestionMutation,
   useAddExamQuestionsMutation,
+  useSaveExamQuestionsMutation,
   useApplyDefaultMarksMutation,
   useUpdateQuestionMutation,
   useUpdateQuestionImageMutation,

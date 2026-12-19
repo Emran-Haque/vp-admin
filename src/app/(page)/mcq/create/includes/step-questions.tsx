@@ -19,6 +19,10 @@ type Props = {
   /** The exam's default mark — what a question with no override is worth. */
   defaultMarks?: string;
   onChange: (questions: Question[]) => void;
+  /** Questions a save refused, marked in the list. */
+  problemIds?: ReadonlySet<string>;
+  /** Opens this question (and its part); a new object each time, to reopen. */
+  focus?: { id: string } | null;
 };
 
 const createQuestion = (): Question => ({
@@ -39,6 +43,8 @@ export default function StepQuestions({
   paper,
   defaultMarks = "1",
   onChange,
+  problemIds,
+  focus,
 }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(questions[0]?.id ?? null);
   const [importErrors, setImportErrors] = useState<string[]>([]);
@@ -49,6 +55,17 @@ export default function StepQuestions({
   // Falls back to the first part when the open one is gone (subject changed).
   const active = sections ? sections.find((section) => section.key === openSection) ?? sections[0] : null;
   const visible = active ? active.questions : questions;
+
+  // Only a new focus request moves the view; editing must not.
+  const [seenFocus, setSeenFocus] = useState(focus);
+  if (focus !== seenFocus) {
+    setSeenFocus(focus);
+    const target = focus ? questions.find((question) => question.id === focus.id) : undefined;
+    if (target) {
+      setSelectedId(target.id);
+      if (paper) setOpenSection(target.optionalSubject ?? COMMON);
+    }
+  }
 
   const addQuestion = () => {
     const question = createQuestion();
@@ -111,7 +128,9 @@ export default function StepQuestions({
   };
 
   const selected =
-    visible.find((q) => q.id === selectedId) ?? (paper ? visible[0] : undefined) ?? null;
+    // Falls back to the first question when the open one is gone (deleted,
+    // or saved and given its server id).
+    visible.find((q) => q.id === selectedId) ?? visible[0] ?? null;
   const selectedIndex = visible.findIndex((q) => q.id === selected?.id);
 
   const tally = tallyMarks(questions, defaultMarks);
@@ -189,6 +208,7 @@ export default function StepQuestions({
               onImportErrors={setImportErrors}
               defaultMarks={defaultMarks}
               sectionLabel={active.label}
+              problemIds={problemIds}
             />
             <QuestionEditor
               key={selected.id}
@@ -271,6 +291,7 @@ export default function StepQuestions({
           onImport={importQuestions}
           onImportErrors={setImportErrors}
           defaultMarks={defaultMarks}
+          problemIds={problemIds}
         />
         {selected && (
           <QuestionEditor

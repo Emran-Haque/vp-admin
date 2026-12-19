@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Plus } from "lucide-react";
 import CsvImportButton from "./csv-import-button";
 import CsvSampleButton from "./csv-sample";
@@ -14,6 +15,8 @@ type Props = {
   onImportErrors: (errors: string[]) => void;
   /** Set on an Optional paper, where each section has its own CSV upload. */
   sectionLabel?: string;
+  /** Questions a save refused; shown in red until the next save. */
+  problemIds?: ReadonlySet<string>;
 };
 
 export default function QuestionSidebar({
@@ -25,7 +28,19 @@ export default function QuestionSidebar({
   onImportErrors,
   defaultMarks,
   sectionLabel,
+  problemIds,
 }: Props) {
+  const listRef = useRef<HTMLDivElement>(null);
+  // Keep the open question in sight, e.g. when a refused save opens one far down.
+  useEffect(() => {
+    const list = listRef.current;
+    const item = list?.querySelector<HTMLElement>(`[data-question-id="${CSS.escape(selectedId ?? "")}"]`);
+    if (!list || !item) return;
+    const top = item.offsetTop; // the list is the offset parent (relative)
+    if (top < list.scrollTop || top + item.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTop = top - list.clientHeight / 2 + item.offsetHeight / 2;
+    }
+  }, [selectedId]);
   return (
     <div className="flex w-60 shrink-0 flex-col rounded-3xl border border-slate-800 bg-slate-900 p-4 shadow-[0px_8px_32px_-8px_rgba(0,0,0,0.40)]">
       <div className="flex items-center justify-between">
@@ -35,21 +50,26 @@ export default function QuestionSidebar({
         <p className="shrink-0 text-sm text-slate-400">{questions.length} টি</p>
       </div>
 
-      <div className="mt-3.5 flex max-h-96 flex-col gap-1.5 overflow-y-auto pr-1">
+      <div ref={listRef} className="relative mt-3.5 flex max-h-96 flex-col gap-1.5 overflow-y-auto pr-1">
         {questions.map((question, index) => {
           const isActive = question.id === selectedId;
+          const hasProblem = problemIds?.has(question.id) ?? false;
           const effectiveMarks = question.marks.trim() || defaultMarks;
           const isOverridden = effectiveMarks !== defaultMarks;
           return (
             <button
               key={question.id}
+              data-question-id={question.id}
               type="button"
               onClick={() => onSelect(question.id)}
               className={`flex items-center gap-3.5 rounded-xl px-3.5 py-3 text-left ${
-                isActive ? "border border-cyan-500/40 bg-cyan-500/20" : "hover:bg-white/5"
+                hasProblem
+                  ? isActive ? "border border-red-500/70 bg-red-500/20" : "border border-red-500/50 bg-red-500/10"
+                  : isActive ? "border border-cyan-500/40 bg-cyan-500/20" : "hover:bg-white/5"
               }`}
+              title={hasProblem ? "এই প্রশ্নে সমস্যা আছে" : undefined}
             >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-gray-800 text-sm font-bold text-slate-400">
+              <span className={`flex size-8 shrink-0 items-center justify-center rounded-xl text-sm font-bold ${hasProblem ? "bg-red-500/25 text-red-200" : "bg-gray-800 text-slate-400"}`}>
                 {index + 1}
               </span>
               <span className={`flex-1 truncate text-base ${isActive ? "text-blue-50" : "text-slate-400"}`}>
