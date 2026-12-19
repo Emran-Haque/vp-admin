@@ -41,6 +41,7 @@ import AddRoutineExamModal from "./add-routine-exam-modal";
 import RoutineCsvImport from "./routine-csv-import";
 import RoutineMcqEditor from "./routine-mcq-editor";
 import JoinRequestsPanel from "./join-requests-panel";
+import BatchContentPanel from "./batch-content-panel";
 import EditRoutineExamModal from "./edit-routine-exam-modal";
 import StudentNameLink from "@/components/student-name-link";
 
@@ -62,7 +63,8 @@ function formatDeadline(item: ExamBatchExam): string {
   }
 }
 
-/** Full-screen manage view for one batch: routine table + CSV/manual add + students. */
+/** Full-screen manage view for one batch: routine table + CSV/manual add + students,
+ *  then the batch's lectures and resources. */
 export default function BatchManageView({
   batchId,
   onBack,
@@ -276,6 +278,8 @@ export default function BatchManageView({
           onAdded={() => setShowAdd(false)}
         />
       ) : null}
+
+      <BatchContentPanel batchId={batchId} />
 
       {editingRow ? (
         <EditRoutineExamModal

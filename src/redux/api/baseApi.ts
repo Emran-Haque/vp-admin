@@ -84,6 +84,7 @@ export const baseApi = createApi({
     "Resources",
     "Exams",
     "ExamBatches",
+    "ExamBatchContent",
     "ExamQuestions",
     "ExamAttempts",
     "Assignments",
