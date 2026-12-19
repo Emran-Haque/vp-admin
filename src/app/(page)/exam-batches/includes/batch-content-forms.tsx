@@ -140,7 +140,7 @@ export function LectureFormModal({
   const urlProblem = trimmedUrl && !host ? "YouTube, Facebook, Google Drive বা Vimeo ভিডিওর link দিন।" : null;
 
   const save = async () => {
-    if (!title.trim()) return setError("লেকচারের নাম দিন।");
+    if (!title.trim()) return setError("ভিডিও ক্লাসের নাম দিন।");
     if (urlProblem) return setError(urlProblem);
     setError(null);
     const data = {
@@ -161,7 +161,7 @@ export function LectureFormModal({
 
   return (
     <ModalShell
-      title={lecture ? "লেকচার এডিট" : "নতুন লেকচার"}
+      title={lecture ? "ভিডিও ক্লাস এডিট" : "নতুন ভিডিও ক্লাস"}
       icon={<PlayCircle size={18} className="text-cyan-400" />}
       onClose={onClose}
       footer={
@@ -175,7 +175,7 @@ export function LectureFormModal({
     >
       <ErrorBox message={error} />
       <div>
-        <label className="mb-1.5 block text-xs font-semibold text-slate-400">লেকচারের নাম *</label>
+        <label className="mb-1.5 block text-xs font-semibold text-slate-400">ভিডিও ক্লাসের নাম *</label>
         <input className={fieldClass} placeholder="যেমন: পদার্থবিজ্ঞান - ভেক্টর (পর্ব ১)" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
       </div>
       <div>
@@ -191,10 +191,10 @@ export function LectureFormModal({
       </div>
       <div>
         <label className="mb-1.5 block text-xs font-semibold text-slate-400">বিবরণ</label>
-        <textarea className={`${fieldClass} min-h-24`} placeholder="এই লেকচারে কী আছে (ঐচ্ছিক)" value={description} onChange={(e) => setDescription(e.target.value)} />
+        <textarea className={`${fieldClass} min-h-24`} placeholder="এই ক্লাসে কী আছে (ঐচ্ছিক)" value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
       <VisibleToggle value={visible} onChange={setVisible} />
-      <p className="text-xs text-slate-500">PDF বা শিট যোগ করতে লেকচার সংরক্ষণের পর &quot;ম্যাটেরিয়াল&quot; বাটন চাপুন।</p>
+      <p className="text-xs text-slate-500">PDF বা শিট যোগ করতে ভিডিও ক্লাস সংরক্ষণের পর &quot;ম্যাটেরিয়াল&quot; বাটন চাপুন।</p>
     </ModalShell>
   );
 }
@@ -327,7 +327,7 @@ export function ResourceFormModal({
       }
     >
       {isMaterial && lectureTitle ? (
-        <p className="rounded-xl bg-cyan-500/10 px-3 py-2 text-xs text-cyan-200">লেকচার: {lectureTitle}</p>
+        <p className="rounded-xl bg-cyan-500/10 px-3 py-2 text-xs text-cyan-200">ভিডিও ক্লাস: {lectureTitle}</p>
       ) : null}
       <ErrorBox message={error} />
 
@@ -399,7 +399,7 @@ export function ResourceFormModal({
 
       <div>
         <label className="mb-1.5 block text-xs font-semibold text-slate-400">নাম *</label>
-        <input className={fieldClass} placeholder="যেমন: ভেক্টর - লেকচার শিট" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} disabled={busy} />
+        <input className={fieldClass} placeholder="যেমন: ভেক্টর - ক্লাস শিট" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} disabled={busy} />
       </div>
       {!isMaterial ? (
         <div>

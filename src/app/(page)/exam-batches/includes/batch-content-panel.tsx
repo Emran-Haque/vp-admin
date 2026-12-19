@@ -125,11 +125,11 @@ export default function BatchContentPanel({ batchId }: { batchId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-blue-50">
             <PlayCircle size={20} className="text-cyan-400" />
-            <h2 className="text-lg font-bold">লেকচার</h2>
+            <h2 className="text-lg font-bold">ভিডিও ক্লাস</h2>
             <span className="text-sm text-slate-500">{bn(lectureList.length)} টি</span>
           </div>
           <button type="button" onClick={() => setEditingLecture("new")} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-500">
-            <Plus size={16} /> লেকচার যোগ করুন
+            <Plus size={16} /> ভিডিও ক্লাস যোগ করুন
           </button>
         </div>
 
@@ -139,7 +139,7 @@ export default function BatchContentPanel({ batchId }: { batchId: number }) {
           <p className="mt-5 text-sm text-red-400">{extractErrorMessage(lectures.error)}</p>
         ) : lectureList.length === 0 ? (
           <p className="mt-5 rounded-2xl border border-dashed border-slate-700 p-5 text-center text-sm text-slate-400">
-            এখনো কোনো লেকচার নেই। YouTube বা Facebook ভিডিওর link দিয়ে লেকচার যোগ করুন।
+            এখনো কোনো ভিডিও ক্লাস যোগ করা হয়নি। YouTube বা Facebook ভিডিওর link দিয়ে যোগ করুন।
           </p>
         ) : (
           <ol className="mt-5 flex flex-col gap-3">
@@ -188,8 +188,8 @@ export default function BatchContentPanel({ batchId }: { batchId: number }) {
                       </button>
                       <AdminDeleteButton
                         itemName={lecture.title}
-                        itemType="লেকচার"
-                        impact="লেকচারের সাথে এর সব ম্যাটেরিয়াল ও ফাইলও মুছে যাবে।"
+                        itemType="ভিডিও ক্লাস"
+                        impact="ভিডিও ক্লাসের সাথে এর সব ম্যাটেরিয়াল ও ফাইলও মুছে যাবে।"
                         className={`${iconButton} hover:border-red-500/40 hover:text-red-300`}
                         title="মুছুন"
                         onDelete={() => deleteLecture({ id: lecture.id, batchId }).unwrap()}
