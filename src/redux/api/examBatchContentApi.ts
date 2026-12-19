@@ -1,14 +1,15 @@
 import { baseApi } from "./baseApi";
 
-/** What a batch resource or lecture material holds. */
+/** What a resource holds. */
 export type BatchResourceKind = "pdf" | "doc" | "image" | "link";
 
+/** A file or link under one exam of a batch's routine. */
 export type BatchResource = {
   id: number;
   batch: number;
-  lecture: number | null;
+  /** The routine row (ExamBatchExam) it belongs to. */
+  batch_exam: number;
   title: string;
-  subject: string;
   kind: BatchResourceKind;
   link: string;
   file_name: string;
@@ -19,44 +20,48 @@ export type BatchResource = {
   ordering: number;
 };
 
+/** A video class under one exam of a batch's routine. */
 export type BatchLecture = {
   id: number;
   batch: number;
+  batch_exam: number;
   title: string;
-  subject: string;
   description: string;
   video_url: string;
   is_visible: boolean;
   ordering: number;
-  materials: BatchResource[];
 };
 
 export type BatchLectureInput = Partial<
-  Pick<BatchLecture, "title" | "subject" | "description" | "video_url" | "is_visible">
-> & { batch?: number };
+  Pick<BatchLecture, "title" | "description" | "video_url" | "is_visible">
+>;
 
-export type BatchResourceInput = Partial<
-  Pick<BatchResource, "title" | "subject" | "kind" | "link" | "is_visible">
-> & { batch?: number; lecture?: number | null };
+export type BatchResourceInput = Partial<Pick<BatchResource, "title" | "kind" | "link" | "is_visible">>;
 
 const contentTag = (batchId: number) => ({ type: "ExamBatchContent" as const, id: batchId });
 
 export const examBatchContentApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    /** Every video class of the batch; the page groups them by exam. */
     getBatchLectures: builder.query<BatchLecture[], number>({
       query: (batchId) => ({ url: "admin/exam-batch-lectures/", params: { batch: batchId } }),
       providesTags: (_r, _e, batchId) => [contentTag(batchId)],
     }),
+    /** Every resource of the batch; the page groups them by exam. */
     getBatchResources: builder.query<BatchResource[], number>({
-      query: (batchId) => ({
-        url: "admin/exam-batch-resources/",
-        params: { batch: batchId, lecture: "none" },
-      }),
+      query: (batchId) => ({ url: "admin/exam-batch-resources/", params: { batch: batchId } }),
       providesTags: (_r, _e, batchId) => [contentTag(batchId)],
     }),
-    createBatchLecture: builder.mutation<BatchLecture, BatchLectureInput & { batch: number }>({
-      query: (body) => ({ url: "admin/exam-batch-lectures/", method: "POST", body }),
-      invalidatesTags: (_r, _e, body) => [contentTag(body.batch)],
+    createBatchLecture: builder.mutation<
+      BatchLecture,
+      { batchId: number; batchExamId: number; data: BatchLectureInput }
+    >({
+      query: ({ batchExamId, data }) => ({
+        url: "admin/exam-batch-lectures/",
+        method: "POST",
+        body: { ...data, batch_exam: batchExamId },
+      }),
+      invalidatesTags: (_r, _e, { batchId }) => [contentTag(batchId)],
     }),
     updateBatchLecture: builder.mutation<BatchLecture, { id: number; batchId: number; data: BatchLectureInput }>({
       query: ({ id, data }) => ({ url: `admin/exam-batch-lectures/${id}/`, method: "PATCH", body: data }),
@@ -66,11 +71,11 @@ export const examBatchContentApi = baseApi.injectEndpoints({
       query: ({ id }) => ({ url: `admin/exam-batch-lectures/${id}/`, method: "DELETE" }),
       invalidatesTags: (_r, _e, { batchId }) => [contentTag(batchId)],
     }),
-    reorderBatchLectures: builder.mutation<void, { batchId: number; ids: number[] }>({
-      query: ({ batchId, ids }) => ({
+    reorderBatchLectures: builder.mutation<void, { batchId: number; batchExamId: number; ids: number[] }>({
+      query: ({ batchExamId, ids }) => ({
         url: "admin/exam-batch-lectures/reorder/",
         method: "POST",
-        body: { batch: batchId, ids },
+        body: { batch_exam: batchExamId, ids },
       }),
       invalidatesTags: (_r, _e, { batchId }) => [contentTag(batchId)],
     }),
@@ -83,11 +88,11 @@ export const examBatchContentApi = baseApi.injectEndpoints({
       query: ({ id }) => ({ url: `admin/exam-batch-resources/${id}/`, method: "DELETE" }),
       invalidatesTags: (_r, _e, { batchId }) => [contentTag(batchId)],
     }),
-    reorderBatchResources: builder.mutation<void, { batchId: number; lecture: number | null; ids: number[] }>({
-      query: ({ batchId, lecture, ids }) => ({
+    reorderBatchResources: builder.mutation<void, { batchId: number; batchExamId: number; ids: number[] }>({
+      query: ({ batchExamId, ids }) => ({
         url: "admin/exam-batch-resources/reorder/",
         method: "POST",
-        body: { batch: batchId, lecture, ids },
+        body: { batch_exam: batchExamId, ids },
       }),
       invalidatesTags: (_r, _e, { batchId }) => [contentTag(batchId)],
     }),

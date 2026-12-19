@@ -41,7 +41,7 @@ import AddRoutineExamModal from "./add-routine-exam-modal";
 import RoutineCsvImport from "./routine-csv-import";
 import RoutineMcqEditor from "./routine-mcq-editor";
 import JoinRequestsPanel from "./join-requests-panel";
-import BatchContentPanel from "./batch-content-panel";
+import ExamContentModal, { ExamContentButton, useBatchContentByExam } from "./batch-content-panel";
 import EditRoutineExamModal from "./edit-routine-exam-modal";
 import StudentNameLink from "@/components/student-name-link";
 
@@ -63,8 +63,8 @@ function formatDeadline(item: ExamBatchExam): string {
   }
 }
 
-/** Full-screen manage view for one batch: routine table + CSV/manual add + students,
- *  then the batch's lectures and resources. */
+/** Full-screen manage view for one batch: routine table (with each exam's video
+ *  classes and resources) + CSV/manual add + students. */
 export default function BatchManageView({
   batchId,
   onBack,
@@ -85,6 +85,8 @@ export default function BatchManageView({
   const [showJoinRequests, setShowJoinRequests] = useState(initialShowJoinRequests);
   const [editingExam, setEditingExam] = useState<{ id: number; title: string } | null>(null);
   const [editingRow, setEditingRow] = useState<ExamBatchExam | null>(null);
+  const [contentFor, setContentFor] = useState<{ batchExamId: number; title: string } | null>(null);
+  const content = useBatchContentByExam(batchId);
 
   if (editingExam) {
     return (
@@ -197,6 +199,7 @@ export default function BatchManageView({
                     <th className="px-3 py-3">সময়সূচি</th>
                     <th className="px-3 py-3">প্রশ্ন</th>
                     <th className="px-3 py-3">অবস্থা</th>
+                    <th className="px-2 py-3">ভিডিও/রিসোর্স</th>
                     <th className="px-3 py-3 text-right">অ্যাকশন</th>
                   </tr>
                 </thead>
@@ -231,6 +234,13 @@ export default function BatchManageView({
                             {published ? <CheckCircle2 size={12} /> : null}
                             {published ? "প্রকাশিত" : "ড্রাফট"}
                           </span>
+                        </td>
+                        <td className="px-2 py-3">
+                          <ExamContentButton
+                            videos={content.videosOf(item.id).length}
+                            resources={content.resourcesOf(item.id).length}
+                            onClick={() => setContentFor({ batchExamId: item.id, title: item.exam_title })}
+                          />
                         </td>
                         <td className="px-3 py-3">
                           <div className="flex items-center justify-end gap-2">
@@ -279,7 +289,9 @@ export default function BatchManageView({
         />
       ) : null}
 
-      <BatchContentPanel batchId={batchId} />
+      {contentFor ? (
+        <ExamContentModal batchId={batchId} exam={contentFor} onClose={() => setContentFor(null)} />
+      ) : null}
 
       {editingRow ? (
         <EditRoutineExamModal

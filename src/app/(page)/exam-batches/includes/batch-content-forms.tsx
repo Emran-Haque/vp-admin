@@ -115,18 +115,26 @@ function VisibleToggle({ value, onChange }: { value: boolean; onChange: (v: bool
 const cancelClass = "rounded-xl border border-slate-700 bg-slate-800/40 px-4 py-2.5 text-sm font-bold text-slate-300 hover:bg-white/5";
 const saveClass = "inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-cyan-500 disabled:opacity-50";
 
-/** Add or edit one lecture: a name, a video link and an optional note. */
+/** The exam a video class or resource is added under, shown at the top of its form. */
+export type ExamRef = { batchExamId: number; title: string };
+
+function ExamNote({ exam }: { exam: ExamRef }) {
+  return <p className="rounded-xl bg-cyan-500/10 px-3 py-2 text-xs text-cyan-200">পরীক্ষা: {exam.title}</p>;
+}
+
+/** Add or edit one video class of an exam: a name, a video link and an optional note. */
 export function LectureFormModal({
   batchId,
+  exam,
   lecture,
   onClose,
 }: {
   batchId: number;
+  exam: ExamRef;
   lecture?: BatchLecture;
   onClose: () => void;
 }) {
   const [title, setTitle] = useState(lecture?.title ?? "");
-  const [subject, setSubject] = useState(lecture?.subject ?? "");
   const [videoUrl, setVideoUrl] = useState(lecture?.video_url ?? "");
   const [description, setDescription] = useState(lecture?.description ?? "");
   const [visible, setVisible] = useState(lecture?.is_visible ?? true);
@@ -145,14 +153,13 @@ export function LectureFormModal({
     setError(null);
     const data = {
       title: title.trim(),
-      subject: subject.trim(),
       video_url: trimmedUrl,
       description: description.trim(),
       is_visible: visible,
     };
     try {
       if (lecture) await updateLecture({ id: lecture.id, batchId, data }).unwrap();
-      else await createLecture({ ...data, batch: batchId }).unwrap();
+      else await createLecture({ batchId, batchExamId: exam.batchExamId, data }).unwrap();
       onClose();
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -173,14 +180,11 @@ export function LectureFormModal({
         </>
       }
     >
+      <ExamNote exam={exam} />
       <ErrorBox message={error} />
       <div>
         <label className="mb-1.5 block text-xs font-semibold text-slate-400">ভিডিও ক্লাসের নাম *</label>
-        <input className={fieldClass} placeholder="যেমন: পদার্থবিজ্ঞান - ভেক্টর (পর্ব ১)" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
-      </div>
-      <div>
-        <label className="mb-1.5 block text-xs font-semibold text-slate-400">বিষয়</label>
-        <input className={fieldClass} placeholder="যেমন: পদার্থবিজ্ঞান" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={120} />
+        <input className={fieldClass} placeholder="যেমন: Solve class" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
       </div>
       <div>
         <label className="mb-1.5 block text-xs font-semibold text-slate-400">ভিডিওর link</label>
@@ -194,25 +198,22 @@ export function LectureFormModal({
         <textarea className={`${fieldClass} min-h-24`} placeholder="এই ক্লাসে কী আছে (ঐচ্ছিক)" value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
       <VisibleToggle value={visible} onChange={setVisible} />
-      <p className="text-xs text-slate-500">PDF বা শিট যোগ করতে ভিডিও ক্লাস সংরক্ষণের পর &quot;ম্যাটেরিয়াল&quot; বাটন চাপুন।</p>
     </ModalShell>
   );
 }
 
 /**
- * Add or edit a batch resource, or a lecture's material (`lectureId` set).
- * Files go up through XMLHttpRequest so the admin sees a percentage.
+ * Add or edit one resource of an exam. Files go up through XMLHttpRequest so
+ * the admin sees a percentage.
  */
 export function ResourceFormModal({
   batchId,
-  lectureId = null,
-  lectureTitle,
+  exam,
   resource,
   onClose,
 }: {
   batchId: number;
-  lectureId?: number | null;
-  lectureTitle?: string;
+  exam: ExamRef;
   resource?: BatchResource;
   onClose: () => void;
 }) {
@@ -220,7 +221,6 @@ export function ResourceFormModal({
   const token = useAppSelector((state) => state.auth.token);
   const [updateResource, { isLoading: updating }] = useUpdateBatchResourceMutation();
   const [title, setTitle] = useState(resource?.title ?? "");
-  const [subject, setSubject] = useState(resource?.subject ?? "");
   const [kind, setKind] = useState<BatchResourceKind>(resource?.kind ?? "pdf");
   const [link, setLink] = useState(resource?.link ?? "");
   const [file, setFile] = useState<File | null>(null);
@@ -233,7 +233,6 @@ export function ResourceFormModal({
 
   const isLink = kind === "link";
   const keepsFile = Boolean(resource && resource.kind === kind && !isLink && resource.file_name);
-  const isMaterial = lectureId !== null;
 
   const chooseFile = (picked: File | undefined) => {
     setError(null);
@@ -263,7 +262,6 @@ export function ResourceFormModal({
     setError(null);
     const fields = {
       title: title.trim(),
-      subject: isMaterial ? "" : subject.trim(),
       kind,
       is_visible: visible,
     };
@@ -271,10 +269,7 @@ export function ResourceFormModal({
       if (file) {
         const form = new FormData();
         Object.entries(fields).forEach(([key, value]) => form.append(key, String(value)));
-        if (!resource) {
-          form.append("batch", String(batchId));
-          if (lectureId !== null) form.append("lecture", String(lectureId));
-        }
+        if (!resource) form.append("batch_exam", String(exam.batchExamId));
         form.append("file", file);
         setProgress(0);
         upload.current = uploadWithProgress<BatchResource>({
@@ -291,8 +286,7 @@ export function ResourceFormModal({
       } else {
         // A new link: nothing to upload, so a plain JSON request will do.
         const form = new FormData();
-        Object.entries({ ...fields, link: link.trim(), batch: batchId }).forEach(([key, value]) => form.append(key, String(value)));
-        if (lectureId !== null) form.append("lecture", String(lectureId));
+        Object.entries({ ...fields, link: link.trim(), batch_exam: exam.batchExamId }).forEach(([key, value]) => form.append(key, String(value)));
         setProgress(0);
         upload.current = uploadWithProgress<BatchResource>({
           method: "POST", path: "admin/exam-batch-resources/", form, token, onProgress: setProgress,
@@ -308,13 +302,9 @@ export function ResourceFormModal({
     }
   };
 
-  const heading = resource
-    ? isMaterial ? "ম্যাটেরিয়াল এডিট" : "রিসোর্স এডিট"
-    : isMaterial ? "নতুন ম্যাটেরিয়াল" : "নতুন রিসোর্স";
-
   return (
     <ModalShell
-      title={heading}
+      title={resource ? "রিসোর্স এডিট" : "নতুন রিসোর্স"}
       icon={<UploadCloud size={18} className="text-cyan-400" />}
       onClose={close}
       footer={
@@ -326,9 +316,7 @@ export function ResourceFormModal({
         </>
       }
     >
-      {isMaterial && lectureTitle ? (
-        <p className="rounded-xl bg-cyan-500/10 px-3 py-2 text-xs text-cyan-200">ভিডিও ক্লাস: {lectureTitle}</p>
-      ) : null}
+      <ExamNote exam={exam} />
       <ErrorBox message={error} />
 
       <div>
@@ -399,14 +387,8 @@ export function ResourceFormModal({
 
       <div>
         <label className="mb-1.5 block text-xs font-semibold text-slate-400">নাম *</label>
-        <input className={fieldClass} placeholder="যেমন: ভেক্টর - ক্লাস শিট" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} disabled={busy} />
+        <input className={fieldClass} placeholder="যেমন: Solution sheet" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} disabled={busy} />
       </div>
-      {!isMaterial ? (
-        <div>
-          <label className="mb-1.5 block text-xs font-semibold text-slate-400">বিষয়</label>
-          <input className={fieldClass} placeholder="যেমন: রসায়ন" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={120} disabled={busy} />
-        </div>
-      ) : null}
       <VisibleToggle value={visible} onChange={setVisible} />
     </ModalShell>
   );
