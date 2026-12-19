@@ -247,7 +247,12 @@ export function ResourceFormModal({
   };
 
   const close = () => {
-    if (uploading) upload.current?.abort();
+    if (uploading) {
+      upload.current?.abort();
+      // The file may already have reached the server before the cancel; show
+      // whatever it kept rather than a list that is quietly out of date.
+      dispatch(examBatchContentApi.util.invalidateTags([examBatchContentTag(batchId)]));
+    }
     onClose();
   };
 
