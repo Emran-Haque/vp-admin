@@ -34,6 +34,7 @@ import {
 } from "@/redux/api/classesApi";
 import { getMediaUrl } from "@/redux/api/baseApi";
 import CopyExamLinkButton from "./copy-exam-link-button";
+import ExamResultMenu, { ResultStatusBadge, type ResultMenuExam } from "@/components/exam-result-menu";
 import AssignmentCard from "./assignment-card";
 import ClassCard from "./class-card";
 import LinkCoursesButton from "@/components/link-courses-button";
@@ -471,6 +472,7 @@ export default function CourseSubjectOverview({
                         id: item.id,
                         title: item.title,
                         meta: `${item.total_questions} প্রশ্ন`,
+                        resultExam: item,
                         onEdit: () => router.push(`/mcq/${item.id}/edit`),
                         onDelete: () => handleDelete("mcq", item.id, item.title, isLinked(item)),
                       }))}
@@ -732,7 +734,7 @@ function LectureAdminList({
           <div className="space-y-4 border-t border-amber-500/20 p-4">
             <ItemList empty="" items={bundle.resources.map((item) => ({ id: item.id, title: item.title, meta: item.resource_type }))} />
             <AssignmentCardList empty="" items={unlinkedAssignments} onDelete={onDeleteAssignment} onEdit={onEditAssignment} onTelegramMessage={onTelegramMessage} onView={onViewSubmissions} />
-            <ItemList empty="" items={unlinkedExams.map((exam) => ({ id: exam.id, title: exam.title, meta: `${exam.total_questions} প্রশ্ন`, onEdit: () => router.push(`/mcq/${exam.id}/edit`), onDelete: () => onDeleteExam(exam) }))} />
+            <ItemList empty="" items={unlinkedExams.map((exam) => ({ id: exam.id, title: exam.title, meta: `${exam.total_questions} প্রশ্ন`, resultExam: exam, onEdit: () => router.push(`/mcq/${exam.id}/edit`), onDelete: () => onDeleteExam(exam) }))} />
           </div>
         </details>
       ) : null}
@@ -1064,6 +1066,7 @@ function AdminLectureCard({
                   title: exam.title,
                   meta: `${exam.total_questions} প্রশ্ন · ${EXAM_STATUS_LABELS[exam.status] ?? exam.status}`,
                   copyLink: { examId: exam.id, courseId: lecture.course, isDraft: exam.status !== "published" },
+                  resultExam: exam,
                   onEdit: () => router.push(`/mcq/${exam.id}/edit`),
                   onDelete: () => onDeleteExam(exam),
                 }))}
@@ -1083,7 +1086,8 @@ function AdminLectureCard({
                 items={exams.map((exam) => ({
                   id: exam.id,
                   title: exam.title,
-                  meta: `ফলাফল: ${exam.result_status} · ${exam.total_questions} প্রশ্ন`,
+                  meta: `${exam.total_questions} প্রশ্ন`,
+                  resultExam: exam,
                   onEdit: () => router.push(`/mcq/${exam.id}/edit`),
                 }))}
               />
@@ -1408,6 +1412,8 @@ type ListItem = {
   telegramAssignmentId?: number;
   /** Model tests: a button that copies the student link to this test. */
   copyLink?: { examId: number; courseId: number; isDraft: boolean };
+  /** Model tests: result status and the ফলাফল menu (publish, leaderboard). */
+  resultExam?: ResultMenuExam;
 };
 
 const EXAM_STATUS_LABELS: Record<string, string> = {
@@ -1440,6 +1446,7 @@ function ItemList({
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-blue-50">{item.title}</p>
             <p className="mt-1 text-xs text-slate-400">{item.meta}</p>
+            {item.resultExam ? <ResultStatusBadge exam={item.resultExam} className="mt-2" /> : null}
           </div>
         );
         const actions =
@@ -1447,8 +1454,12 @@ function ItemList({
           item.onEdit ||
           item.onDelete ||
           item.copyLink ||
+          item.resultExam ||
           item.telegramAssignmentId ? (
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+              {item.resultExam ? (
+                <ExamResultMenu exam={item.resultExam} publishPermission="can_publish_result" />
+              ) : null}
               {item.copyLink ? (
                 <CopyExamLinkButton
                   examId={item.copyLink.examId}

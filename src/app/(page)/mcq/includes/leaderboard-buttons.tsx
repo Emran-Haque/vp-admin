@@ -10,6 +10,7 @@ import {
   livePhotoUrls,
   loadLeaderboardFont,
   rankedOnly,
+  type LeaderboardExam,
 } from "./leaderboard";
 
 /** লিডারবোর্ড PDF + সেরা ৩ buttons for one exam card on the MCQ page. */
@@ -91,7 +92,7 @@ export default function LeaderboardButtons({ exam }: { exam: Exam }) {
   );
 }
 
-function TopThreeModal({ exam, attempts, onClose }: { exam: Exam; attempts: ExamAttempt[]; onClose: () => void }) {
+export function TopThreeModal({ exam, attempts, onClose }: { exam: LeaderboardExam; attempts: ExamAttempt[]; onClose: () => void }) {
   const [saving, setSaving] = useState(false);
   const top = rankedOnly(attempts).slice(0, 3);
 

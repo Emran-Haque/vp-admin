@@ -34,6 +34,7 @@ import ClassFormModal from "./class-form-modal";
 import OfflineExamFormModal from "./offline-exam-form-modal";
 import AttendanceModal from "./attendance-modal";
 import OfflineClassContent from "./offline-class-content";
+import ExamResultMenu from "@/components/exam-result-menu";
 
 function formatDate(value: string | null | undefined) {
   if (!value) return "";
@@ -54,9 +55,12 @@ type Pending =
 
 export default function ClassesExamsTab({
   courseId,
+  courseTitle,
   canAddExams,
 }: {
   courseId: number;
+  /** Printed on the leaderboard PDF and top-three image. */
+  courseTitle?: string;
   canAddExams: boolean;
 }) {
   const { hasPermission } = usePermissions();
@@ -328,6 +332,20 @@ export default function ClassesExamsTab({
                               <Send size={13} />
                               ফলাফল প্রকাশ
                             </button>
+                          )}
+                          {/* Publishing stays with the marks above; this adds the leaderboard once it is out. */}
+                          {published && (
+                            <ExamResultMenu
+                              exam={{
+                                id: exam.id,
+                                title: exam.title,
+                                total_marks: exam.total_marks,
+                                exam_date: exam.exam_date ?? null,
+                                course_title: courseTitle ?? null,
+                                result_status: exam.result_status ?? "",
+                              }}
+                              publishPermission={null}
+                            />
                           )}
                           {canEditExam && (
                             <button

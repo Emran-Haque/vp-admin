@@ -150,7 +150,7 @@ export default function Page() {
       </div>
 
       {tab === "classes" ? (
-        <ClassesExamsTab courseId={course.id} canAddExams={isOffline} />
+        <ClassesExamsTab courseId={course.id} courseTitle={course.title} canAddExams={isOffline} />
       ) : (
         <CourseEnrolledStudents
           courseId={course.id}

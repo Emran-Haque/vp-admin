@@ -3,6 +3,9 @@ import html2canvas from "html2canvas";
 import type { Exam, ExamAttempt } from "@/redux/api/examsApi";
 import { getMediaUrl } from "@/redux/api/baseApi";
 
+/** The exam fields a leaderboard needs; any exam card can supply them. */
+export type LeaderboardExam = Pick<Exam, "title" | "total_marks" | "exam_date" | "course_title">;
+
 // Same approach as students/includes/export-pdf.ts: jsPDF cannot shape Bengali,
 // so each page is laid out as HTML, rasterized by html2canvas (the browser
 // shapes the text) and placed in the PDF as an image.
@@ -62,7 +65,7 @@ export function rankedOnly(attempts: ExamAttempt[]) {
   return attempts.filter((a) => Number(a.rank) > 0).sort((a, b) => a.rank - b.rank);
 }
 
-export function leaderboardStats(exam: Exam, ranked: ExamAttempt[]) {
+export function leaderboardStats(exam: LeaderboardExam, ranked: ExamAttempt[]) {
   const marks = ranked.map((a) => Number(a.final_marks || 0));
   const total = Number(exam.total_marks || 0);
   return {
@@ -147,7 +150,7 @@ function podium(top: ExamAttempt[], photos: Map<number, string>, totalMarks: num
   return `<div style="display:flex;align-items:flex-end;gap:${10 * scale}px;">${cards}</div>`;
 }
 
-function examMeta(exam: Exam) {
+function examMeta(exam: LeaderboardExam) {
   return [exam.course_title ? `কোর্স: ${exam.course_title}` : "", exam.exam_date ? `তারিখ: ${exam.exam_date}` : ""]
     .filter(Boolean)
     .map(esc)
@@ -155,7 +158,7 @@ function examMeta(exam: Exam) {
 }
 
 /** A square, share-ready card of the top three (also shown in the admin modal). */
-export function buildTopThreeHtml(exam: Exam, top: ExamAttempt[], photos: Map<number, string>) {
+export function buildTopThreeHtml(exam: LeaderboardExam, top: ExamAttempt[], photos: Map<number, string>) {
   const total = Number(exam.total_marks || 0);
   return `
     <div style="font-family:'${FONT}',sans-serif;width:720px;box-sizing:border-box;padding:32px 32px 0;background:radial-gradient(circle at 50% 0%,#e0f2fe 0%,#ffffff 55%),#ffffff;border-radius:24px;overflow:hidden;color:#0f172a;">
@@ -211,7 +214,7 @@ function tableHtml(rows: ExamAttempt[], total: number, offset: number) {
   </table>`;
 }
 
-function pageHtml(body: string, pageNo: number, pages: number, exam: Exam) {
+function pageHtml(body: string, pageNo: number, pages: number, exam: LeaderboardExam) {
   const printed = new Date().toLocaleDateString("bn-BD", { year: "numeric", month: "long", day: "numeric" });
   return `<div style="font-family:'${FONT}',sans-serif;width:${PAGE_W}px;height:${PAGE_H}px;box-sizing:border-box;padding:28px 30px;background:#fff;color:#0f172a;display:flex;flex-direction:column;">
     <div style="flex:1;overflow:hidden;">${body}</div>
@@ -221,7 +224,7 @@ function pageHtml(body: string, pageNo: number, pages: number, exam: Exam) {
   </div>`;
 }
 
-function firstPageHead(exam: Exam, ranked: ExamAttempt[], photos: Map<number, string>) {
+function firstPageHead(exam: LeaderboardExam, ranked: ExamAttempt[], photos: Map<number, string>) {
   const s = leaderboardStats(exam, ranked);
   const stat = (label: string, value: string, color: string) =>
     `<div style="flex:1;border:1px solid #e2e8f0;border-radius:14px;padding:10px 12px;background:#fff;">
@@ -251,7 +254,7 @@ function firstPageHead(exam: Exam, ranked: ExamAttempt[], photos: Map<number, st
 }
 
 /** One HTML string per A4 page: header, stats and podium on page 1, then the ranked table. */
-export function buildLeaderboardPages(exam: Exam, ranked: ExamAttempt[], photos: Map<number, string>) {
+export function buildLeaderboardPages(exam: LeaderboardExam, ranked: ExamAttempt[], photos: Map<number, string>) {
   const total = Number(exam.total_marks || 0);
   const chunks: ExamAttempt[][] = [ranked.slice(0, FIRST_PAGE_ROWS)];
   for (let i = FIRST_PAGE_ROWS; i < ranked.length; i += ROWS_PER_PAGE) chunks.push(ranked.slice(i, i + ROWS_PER_PAGE));
@@ -352,7 +355,7 @@ async function render(html: string, width: number, scale: number) {
 
 const fileSafe = (title: string) => title.replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, "-").slice(0, 60);
 
-export async function downloadLeaderboardPdf(exam: Exam, attempts: ExamAttempt[]) {
+export async function downloadLeaderboardPdf(exam: LeaderboardExam, attempts: ExamAttempt[]) {
   await loadLeaderboardFont();
   const ranked = rankedOnly(attempts);
   const pages = buildLeaderboardPages(exam, ranked, await photoDataUrls(ranked.slice(0, 3)));
@@ -368,7 +371,7 @@ export async function downloadLeaderboardPdf(exam: Exam, attempts: ExamAttempt[]
   doc.save(`leaderboard-${fileSafe(exam.title)}.pdf`);
 }
 
-export async function downloadTopThreePng(exam: Exam, attempts: ExamAttempt[]) {
+export async function downloadTopThreePng(exam: LeaderboardExam, attempts: ExamAttempt[]) {
   await loadLeaderboardFont();
   const top = rankedOnly(attempts).slice(0, 3);
   const photos = await photoDataUrls(top);

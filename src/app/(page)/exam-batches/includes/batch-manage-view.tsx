@@ -2,6 +2,7 @@
 
 import StudentAvatar from "@/components/student-avatar";
 import CopyShareLinkButton from "@/components/copy-share-link-button";
+import ExamResultMenu, { ResultStatusBadge, type ResultMenuExam } from "@/components/exam-result-menu";
 import { batchShareUrl } from "@/lib/share-links";
 import { useState } from "react";
 import { formatMarks } from "@/lib/marks";
@@ -191,7 +192,7 @@ export default function BatchManageView({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-left text-sm">
+              <table className="w-full min-w-[920px] text-left text-sm">
                 <thead className="text-xs text-slate-400">
                   <tr className="border-b border-slate-800">
                     <th className="px-3 py-3">#</th>
@@ -207,6 +208,18 @@ export default function BatchManageView({
                   {rows.map((item, index) => {
                     const deadline = formatDeadline(item);
                     const published = item.exam_status === "published";
+                    const resultExam: ResultMenuExam = {
+                      id: item.exam,
+                      course: null,
+                      title: item.exam_title,
+                      total_marks: item.total_marks,
+                      exam_date: item.exam_date,
+                      course_title: batch.title,
+                      result_status: item.result_status,
+                      is_result_published: item.is_result_published,
+                      result_publish_at: item.result_publish_at,
+                      end_time: item.end_time,
+                    };
                     return (
                       <tr key={item.id} className="border-b border-slate-800/60">
                         <td className="px-3 py-3 font-bold text-slate-500">{bn(index + 1)}</td>
@@ -234,6 +247,7 @@ export default function BatchManageView({
                             {published ? <CheckCircle2 size={12} /> : null}
                             {published ? "প্রকাশিত" : "ড্রাফট"}
                           </span>
+                          <div className="mt-1.5"><ResultStatusBadge exam={resultExam} /></div>
                         </td>
                         <td className="px-2 py-3">
                           <ExamContentButton
@@ -244,6 +258,11 @@ export default function BatchManageView({
                         </td>
                         <td className="px-3 py-3">
                           <div className="flex items-center justify-end gap-2">
+                            <ExamResultMenu
+                              exam={resultExam}
+                              publishPermission="can_manage_exam_batches"
+                              onPublished={() => void refetch()}
+                            />
                             <button
                               type="button"
                               onClick={() => setEditingExam({ id: item.exam, title: item.exam_title })}
