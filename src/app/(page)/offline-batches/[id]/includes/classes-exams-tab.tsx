@@ -33,6 +33,7 @@ import { extractErrorMessage } from "@/lib/api-error";
 import ClassFormModal from "./class-form-modal";
 import OfflineExamFormModal from "./offline-exam-form-modal";
 import AttendanceModal from "./attendance-modal";
+import OfflineClassContent from "./offline-class-content";
 
 function formatDate(value: string | null | undefined) {
   if (!value) return "";
@@ -138,7 +139,7 @@ export default function ClassesExamsTab({
     }
     return {
       title: "ক্লাস মুছবেন?",
-      message: `“${pending.courseClass.title}” রুটিন থেকে মুছে যাবে।`,
+      message: `“${pending.courseClass.title}” রুটিন থেকে মুছে যাবে। এর ভিডিও ক্লাস, রিসোর্স ও উপস্থিতির তথ্যও মুছে যাবে।`,
       confirm: "মুছে ফেলুন",
     };
   })();
@@ -280,6 +281,7 @@ export default function ClassesExamsTab({
                 </div>
               </div>
 
+              <OfflineClassContent courseClass={courseClass} canManage={canManage}>
               {exams.length > 0 ? (
                 <ul className="mt-3 flex flex-col gap-2">
                   {exams.map((exam) => {
@@ -355,6 +357,7 @@ export default function ClassesExamsTab({
               ) : (
                 <p className="mt-3 text-xs text-slate-500">এই ক্লাসে এখনো কোনো পরীক্ষা নেই।</p>
               )}
+              </OfflineClassContent>
             </article>
           );
         })}
