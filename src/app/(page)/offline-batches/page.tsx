@@ -6,6 +6,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { useGetCoursesQuery } from "@/redux/api/coursesApi";
 import ErrorState from "@/components/error-state";
 import { PageLoader } from "@/components/loaders";
+import { adminRoutes } from "@/lib/admin-routes";
 
 /**
  * অফলাইন ব্যাচ — classroom courses.
@@ -65,7 +66,7 @@ export default function Page() {
         {batches.map((course) => (
           <Link
             key={course.id}
-            href={`/offline-batches/${course.id}`}
+            href={adminRoutes.offlineBatch(course.id)}
             className="flex flex-col gap-3 rounded-3xl border border-slate-800 bg-slate-900 p-5 transition hover:border-slate-700"
           >
             <div className="flex items-start justify-between gap-3">

@@ -10,7 +10,8 @@ import { usePermissions } from "@/hooks/use-permissions";
 import ConfirmDeleteDialog from "@/components/confirm-delete-dialog";
 import ErrorState from "@/components/error-state";
 import { PageLoader } from "@/components/loaders";
-import StudentPreviewModal from "../[id]/includes/student-preview-modal";
+import StudentPreviewModal from "../view/includes/student-preview-modal";
+import { adminRoutes } from "@/lib/admin-routes";
 
 const statusStyles = {
   published: { label: "প্রকাশিত", className: "bg-white text-blue-500 outline-emerald-500/40" },
@@ -87,7 +88,7 @@ export default function CourseList() {
           <Link
             key={course.id}
             // An offline batch is run from its own screen (classes, exams, marks).
-            href={isOffline ? `/offline-batches/${course.id}` : `/courses/${course.id}`}
+            href={isOffline ? adminRoutes.offlineBatch(course.id) : adminRoutes.course(course.id)}
             className="group overflow-hidden rounded-3xl border border-slate-800 bg-slate-900 shadow-[0px_18px_44px_-16px_rgba(0,0,0,0.58)] transition duration-200 hover:-translate-y-1 hover:border-blue-500/40 hover:shadow-[0px_26px_70px_-22px_rgba(59,130,246,0.55)]"
           >
             <div className="relative min-h-[220px] overflow-hidden bg-[radial-gradient(circle_at_top_left,rgba(59,130,246,0.34),transparent_34%),linear-gradient(135deg,#0f172a,#111827_55%,#172554)]">
@@ -213,7 +214,7 @@ export default function CourseList() {
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      router.push(`/courses/${course.id}?tab=students`);
+                      router.push(adminRoutes.course(course.id, { tab: "students" }));
                     }}
                     className="flex h-10 items-center gap-2 rounded-xl border border-slate-800 px-3 text-xs font-bold text-blue-50 transition-colors duration-200 hover:bg-white/5"
                   >
@@ -286,7 +287,7 @@ export default function CourseList() {
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      router.push(`/courses/${course.id}/edit`);
+                      router.push(adminRoutes.courseEdit(course.id));
                     }}
                     className="flex size-10 cursor-pointer items-center justify-center rounded-xl border border-slate-800 text-blue-50 transition-colors duration-200 hover:bg-white/5"
                   >

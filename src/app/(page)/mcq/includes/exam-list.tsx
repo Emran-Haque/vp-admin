@@ -1,4 +1,5 @@
 "use client";
+import { adminRoutes } from "@/lib/admin-routes";
 
 import StudentAvatar from "@/components/student-avatar";
 import Link from "next/link";
@@ -31,7 +32,7 @@ import StudentNameLink from "@/components/student-name-link";
 import AnswerSheetModal from "../../results/includes/answer-sheet-modal";
 import AdminDeleteButton from "@/components/admin-delete-button";
 import LinkCoursesButton from "@/components/link-courses-button";
-import CopyExamLinkButton from "../../courses/[id]/includes/copy-exam-link-button";
+import CopyExamLinkButton from "../../courses/view/includes/copy-exam-link-button";
 import LinkedCoursesBadge from "@/components/linked-courses-badge";
 import { PageLoader } from "@/components/loaders";
 import LeaderboardButtons from "./leaderboard-buttons";
@@ -170,7 +171,7 @@ export default function ExamList() {
 
               {hasPermission("can_edit_exam") && (
                 <Link
-                  href={`/mcq/${exam.id}/edit`}
+                  href={adminRoutes.examEdit(exam.id)}
                   className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 text-sm font-black text-blue-100 transition-colors duration-200 hover:bg-blue-500/20"
                 >
                   <ListChecks size={16} />

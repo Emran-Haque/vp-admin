@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { BookOpen, Users, type LucideIcon } from "lucide-react";
 import { useGetCourseQuery } from "@/redux/api/coursesApi";
 import { useGetCourseSubjectsQuery } from "@/redux/api/courseSubjectsApi";
@@ -23,10 +23,9 @@ const managementTabs: {
   { key: "students", label: "ভর্তি শিক্ষার্থী", icon: Users },
 ];
 
-export default function Page() {
-  const params = useParams<{ id: string }>();
+function PageContent() {
   const searchParams = useSearchParams();
-  const courseId = Number(params.id);
+  const courseId = Number(searchParams.get("id"));
   // "?assignment=<id>" (from a submission notification) opens its submissions.
   const assignmentParam = Number(searchParams.get("assignment"));
   const linkedAssignmentId =
@@ -100,5 +99,15 @@ export default function Page() {
         />
       )}
     </div>
+  );
+}
+
+// The id is in the address (?id=), which only the browser knows: the page is
+// served as one file for every id.
+export default function Page() {
+  return (
+    <Suspense>
+      <PageContent />
+    </Suspense>
   );
 }

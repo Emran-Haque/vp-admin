@@ -1,9 +1,10 @@
 "use client";
+import { adminRoutes } from "@/lib/admin-routes";
 
 import StudentAvatar from "@/components/student-avatar";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -125,10 +126,10 @@ function splitDrafts(
   return { payload, sent };
 }
 
-export default function Page() {
-  const params = useParams<{ id: string; examId: string }>();
-  const courseId = Number(params.id);
-  const examId = Number(params.examId);
+function PageContent() {
+  const searchParams = useSearchParams();
+  const courseId = Number(searchParams.get("id"));
+  const examId = Number(searchParams.get("exam"));
   const { hasPermission } = usePermissions();
   const canEdit = hasPermission("can_manage_offline_batches");
   const canPublish = hasPermission("can_manage_offline_batches");
@@ -336,7 +337,7 @@ export default function Page() {
   return (
     <div className="flex flex-col gap-4 pb-28">
       <Link
-        href={`/offline-batches/${courseId}`}
+        href={adminRoutes.offlineBatch(courseId)}
         className="flex w-fit items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-blue-50"
       >
         <ArrowLeft size={14} />
@@ -589,5 +590,15 @@ export default function Page() {
         onConfirm={handlePublish}
       />
     </div>
+  );
+}
+
+// The id is in the address (?id=), which only the browser knows: the page is
+// served as one file for every id.
+export default function Page() {
+  return (
+    <Suspense>
+      <PageContent />
+    </Suspense>
   );
 }

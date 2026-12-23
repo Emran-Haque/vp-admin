@@ -1,15 +1,16 @@
 "use client";
+import { adminRoutes } from "@/lib/admin-routes";
 
-import { useEffect, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
-import WizardHeader from "../../create/includes/wizard-header";
-import StepBasicInfo from "../../create/includes/step-basic-info";
-import StepMaterials, { validateMaterials } from "../../create/includes/step-materials";
-import StepSubjectsFaqs from "../../create/includes/step-subjects-faqs";
-import StepReview from "../../create/includes/step-review";
+import WizardHeader from "../create/includes/wizard-header";
+import StepBasicInfo from "../create/includes/step-basic-info";
+import StepMaterials, { validateMaterials } from "../create/includes/step-materials";
+import StepSubjectsFaqs from "../create/includes/step-subjects-faqs";
+import StepReview from "../create/includes/step-review";
 import EditWizardFooter from "./includes/edit-wizard-footer";
-import type { CourseWizardStep } from "../../create/includes/wizard-header";
+import type { CourseWizardStep } from "../create/includes/wizard-header";
 import { useGetCourseQuery, useUpdateCourseMutation, type Course } from "@/redux/api/coursesApi";
 import {
   useGetCourseSubjectsQuery,
@@ -46,12 +47,12 @@ import { discountAmountFromLegacy, offerPreview, originalPriceFromOffer } from "
 import { draftsFromIncludes, serializeIncludes, type IncludeDraft } from "@/lib/rich-text";
 import ErrorState from "@/components/error-state";
 import { PageLoader } from "@/components/loaders";
-import CourseMcqAttemptSettings from "../includes/course-mcq-attempt-settings";
-import type { BasicInfo, CourseFiles, MaterialDraft, QuizQuestion, SubjectDraft, FaqDraft } from "../../create/includes/types";
-import { validateOfflineBatchInfo } from "../../create/includes/offline-batch-validation";
+import CourseMcqAttemptSettings from "../view/includes/course-mcq-attempt-settings";
+import type { BasicInfo, CourseFiles, MaterialDraft, QuizQuestion, SubjectDraft, FaqDraft } from "../create/includes/types";
+import { validateOfflineBatchInfo } from "../create/includes/offline-batch-validation";
 import { usePermissions } from "@/hooks/use-permissions";
-import { isPersisted, saveQuestionPaper } from "../../../mcq/create/includes/question-save";
-import type { Question } from "../../../mcq/create/includes/types";
+import { isPersisted, saveQuestionPaper } from "../../mcq/create/includes/question-save";
+import type { Question } from "../../mcq/create/includes/types";
 
 /** A quiz question as the MCQ paper saver knows it, and back. */
 const toPaperQuestion = (q: QuizQuestion): Question => ({
@@ -193,9 +194,9 @@ type OriginalMaterial = {
   quizId?: number;
 };
 
-export default function Page() {
-  const params = useParams<{ id: string }>();
-  const courseId = Number(params.id);
+function PageContent() {
+  const searchParams = useSearchParams();
+  const courseId = Number(searchParams.get("id"));
   const { hasPermission, isAdmin } = usePermissions();
   const offlineOnly =
     hasPermission("can_manage_offline_batches") && !hasPermission("can_edit_course");
@@ -707,7 +708,7 @@ export default function Page() {
         step={step}
         title="কোর্স এডিট করুন"
         subtitle="কোর্সের সব তথ্য, ম্যাটেরিয়াল, সাবজেক্ট ও FAQ এডিট করুন"
-        backHref={`/courses/${courseId}`}
+        backHref={adminRoutes.course(courseId)}
         onStepChange={setStep}
       />
 
@@ -793,5 +794,15 @@ export default function Page() {
         onSave={handleSave}
       />
     </div>
+  );
+}
+
+// The id is in the address (?id=), which only the browser knows: the page is
+// served as one file for every id.
+export default function Page() {
+  return (
+    <Suspense>
+      <PageContent />
+    </Suspense>
   );
 }

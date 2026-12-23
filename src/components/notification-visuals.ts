@@ -1,3 +1,4 @@
+import { adminRoutes, currentAdminPath } from "@/lib/admin-routes";
 import {
   Award,
   Bell,
@@ -77,7 +78,7 @@ export function getNotificationHref(notification: {
   /** Set by the backend on staff notifications; the admin app follows it too. */
   link?: string;
 }) {
-  if (isPanelPath(notification.link)) return notification.link;
+  if (isPanelPath(notification.link)) return currentAdminPath(notification.link);
   // Below: notifications stored before `link` existed.
   const id = notification.related_object_id;
   switch (notification.related_object_type) {
@@ -86,9 +87,9 @@ export function getNotificationHref(notification: {
     case "course":
     case "book":
     case "exam_batch":
-      return notification.notification_type === "general" ? "/reviews" : notification.related_object_type === "course" && id ? `/courses/${id}?tab=students` : notification.related_object_type === "book" ? "/books" : "/exam-batches";
+      return notification.notification_type === "general" ? "/reviews" : notification.related_object_type === "course" && id ? adminRoutes.course(id, { tab: "students" }) : notification.related_object_type === "book" ? "/books" : "/exam-batches";
     case "exam":
-      return id ? `/mcq/${id}/edit` : "/mcq";
+      return id ? adminRoutes.examEdit(id) : "/mcq";
     case "notice":
       return "/notice";
     case "inactivity":

@@ -1,4 +1,5 @@
 "use client";
+import { adminRoutes } from "@/lib/admin-routes";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -200,7 +201,7 @@ export default function McqTab({ courseId }: { courseId: number }) {
                     )}
                     {hasPermission("can_edit_exam") && (
                       <Link
-                        href={`/mcq/${exam.id}/edit`}
+                        href={adminRoutes.examEdit(exam.id)}
                         className="flex h-9 items-center gap-1.5 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 text-xs font-black text-blue-100 hover:bg-blue-500/20"
                       >
                         <Pencil size={14} />

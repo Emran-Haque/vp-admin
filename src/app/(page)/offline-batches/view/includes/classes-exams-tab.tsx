@@ -1,4 +1,5 @@
 "use client";
+import { adminRoutes } from "@/lib/admin-routes";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -316,7 +317,7 @@ export default function ClassesExamsTab({
                           </span>
                           {canViewMarks && (
                             <Link
-                              href={`/offline-batches/${courseId}/exams/${exam.id}`}
+                              href={adminRoutes.offlineBatchExam(courseId, exam.id)}
                               className="flex items-center gap-1 rounded-[10px] border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-bold text-blue-100"
                             >
                               <ClipboardPen size={13} />

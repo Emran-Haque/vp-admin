@@ -1,4 +1,5 @@
 "use client";
+import { adminRoutes } from "@/lib/admin-routes";
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
@@ -245,7 +246,7 @@ export default function FreeExamsPage() {
             {courseMcqs.map((exam, index) => (
               <Link
                 key={exam.id}
-                href={`/mcq/${exam.id}/edit`}
+                href={adminRoutes.examEdit(exam.id)}
                 className={`flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-slate-800/60 ${index ? "border-t border-slate-800" : ""}`}
               >
                 <div className="min-w-0">

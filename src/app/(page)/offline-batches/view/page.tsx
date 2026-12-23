@@ -1,8 +1,9 @@
 "use client";
+import { adminRoutes } from "@/lib/admin-routes";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Building2,
@@ -18,7 +19,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { useGetCourseQuery } from "@/redux/api/coursesApi";
 import ErrorState from "@/components/error-state";
 import { PageLoader } from "@/components/loaders";
-import CourseEnrolledStudents from "../../courses/[id]/includes/course-enrolled-students";
+import CourseEnrolledStudents from "../../courses/view/includes/course-enrolled-students";
 import ClassesExamsTab from "./includes/classes-exams-tab";
 
 type Tab = "classes" | "students";
@@ -37,9 +38,9 @@ function formatDate(value?: string | null) {
   return new Intl.DateTimeFormat("bn-BD", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
 }
 
-export default function Page() {
-  const params = useParams<{ id: string }>();
-  const courseId = Number(params.id);
+function PageContent() {
+  const searchParams = useSearchParams();
+  const courseId = Number(searchParams.get("id"));
   const [tab, setTab] = useState<Tab>("classes");
   const { hasPermission } = usePermissions();
   const { data: course, isLoading, isError, error } = useGetCourseQuery(courseId, {
@@ -90,7 +91,7 @@ export default function Page() {
           </div>
           {hasPermission("can_manage_offline_batches") && (
           <Link
-            href={`/courses/${course.id}/edit`}
+            href={adminRoutes.courseEdit(course.id)}
             className="flex items-center gap-1.5 rounded-[10px] border border-slate-700 px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-white/5"
           >
             <Pencil size={13} />
@@ -160,5 +161,15 @@ export default function Page() {
         />
       )}
     </div>
+  );
+}
+
+// The id is in the address (?id=), which only the browser knows: the page is
+// served as one file for every id.
+export default function Page() {
+  return (
+    <Suspense>
+      <PageContent />
+    </Suspense>
   );
 }

@@ -4,6 +4,7 @@ import { optionalPaperOf, optionalPaperProblems } from "./sections";
 import { tallyExamPaper } from "./marks";
 import { negativeMarkLabel } from "@/lib/negative-mark";
 import type { ExamBasicInfo, Question } from "./types";
+import { adminRoutes } from "@/lib/admin-routes";
 
 function formatLocalDateTime(value: string): string {
   if (!value) return "ম্যানুয়ালি পাবলিশ করতে হবে";
@@ -97,7 +98,7 @@ export default function StepReview({ basicInfo, questions, published, savedAsDra
             {unfinishedExamId && (
               <p className="mt-2 text-slate-300">
                 পরীক্ষাটি তৈরি হয়ে গেছে, তাই নতুন করে বানাবেন না।{" "}
-                <Link href={`/mcq/${unfinishedExamId}/edit`} className="font-bold text-blue-400 underline">
+                <Link href={adminRoutes.examEdit(unfinishedExamId)} className="font-bold text-blue-400 underline">
                   এডিট পেজে গিয়ে বাকিটা ঠিক করুন
                 </Link>
               </p>

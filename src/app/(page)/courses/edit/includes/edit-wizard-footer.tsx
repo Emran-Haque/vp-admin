@@ -3,7 +3,7 @@
 import { Save } from "lucide-react";
 import { usePermissions } from "@/hooks/use-permissions";
 import { Loader } from "@/components/loaders";
-import type { CourseWizardStep } from "../../../create/includes/wizard-header";
+import type { CourseWizardStep } from "../../create/includes/wizard-header";
 
 type Props = {
   step: CourseWizardStep;

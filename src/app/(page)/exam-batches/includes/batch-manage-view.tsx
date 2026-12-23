@@ -33,7 +33,7 @@ import {
 import ConfirmActionDialog from "@/components/confirm-action-dialog";
 import { extractErrorMessage } from "@/lib/api-error";
 import { useAppDispatch } from "@/redux/hooks";
-import BulkEnrollmentImport from "@/app/(page)/courses/[id]/includes/bulk-enrollment-import";
+import BulkEnrollmentImport from "@/app/(page)/courses/view/includes/bulk-enrollment-import";
 import EnrollmentCsvDownloadButton from "@/components/enrollment-csv-download-button";
 import { PageLoader } from "@/components/loaders";
 import ErrorState from "@/components/error-state";

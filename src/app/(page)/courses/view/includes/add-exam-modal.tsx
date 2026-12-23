@@ -6,6 +6,7 @@ import { X, Save, AlertTriangle } from "lucide-react";
 import { useCreateExamMutation } from "@/redux/api/examsApi";
 import { useGetCourseQuery } from "@/redux/api/coursesApi";
 import { extractErrorMessage } from "@/lib/api-error";
+import { adminRoutes } from "@/lib/admin-routes";
 
 type AddExamModalProps = {
   courseId: number;
@@ -58,7 +59,7 @@ export default function AddExamModal({
       onClose();
       // Take the admin straight to the question editor so they can add
       // questions and publish without hunting for the exam afterwards.
-      router.push(`/mcq/${created.id}/edit`);
+      router.push(adminRoutes.examEdit(created.id));
     } catch (err) {
       setError(extractErrorMessage(err));
     }

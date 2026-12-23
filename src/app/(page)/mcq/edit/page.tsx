@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
-import WizardHeader from "../../create/includes/wizard-header";
-import StepBasicInfo from "../../create/includes/step-basic-info";
-import StepQuestions from "../../create/includes/step-questions";
-import StepReview from "../../create/includes/step-review";
-import ExamSummary from "../../create/includes/exam-summary";
-import { normalizeMarks, tallyExamPaper } from "../../create/includes/marks";
-import { questionsToComplete } from "../../create/includes/question-check";
-import { optionalPaperOf, optionalPaperProblems } from "../../create/includes/sections";
-import TipsBox from "../../create/includes/tips-box";
+import WizardHeader from "../create/includes/wizard-header";
+import StepBasicInfo from "../create/includes/step-basic-info";
+import StepQuestions from "../create/includes/step-questions";
+import StepReview from "../create/includes/step-review";
+import ExamSummary from "../create/includes/exam-summary";
+import { normalizeMarks, tallyExamPaper } from "../create/includes/marks";
+import { questionsToComplete } from "../create/includes/question-check";
+import { optionalPaperOf, optionalPaperProblems } from "../create/includes/sections";
+import TipsBox from "../create/includes/tips-box";
 import { negativeMarkProblem } from "@/lib/negative-mark";
 import EditWizardFooter from "./includes/edit-wizard-footer";
 import {
@@ -39,14 +39,14 @@ import ConfirmActionDialog from "@/components/confirm-action-dialog";
 import LinkCoursesButton from "@/components/link-courses-button";
 import { usePermissions } from "@/hooks/use-permissions";
 import LinkedCoursesBadge from "@/components/linked-courses-badge";
-import { isPersisted, saveQuestionPaper, snapshot } from "../../create/includes/question-save";
-import type { ExamBasicInfo, Question } from "../../create/includes/types";
+import { isPersisted, saveQuestionPaper, snapshot } from "../create/includes/question-save";
+import type { ExamBasicInfo, Question } from "../create/includes/types";
 
 const optionLetters = ["A", "B", "C", "D"] as const;
 
-export default function Page() {
-  const params = useParams<{ id: string }>();
-  const examId = Number(params.id);
+function PageContent() {
+  const searchParams = useSearchParams();
+  const examId = Number(searchParams.get("id"));
   const { hasPermission } = usePermissions();
 
   const {
@@ -527,5 +527,15 @@ export default function Page() {
         }}
       />
     </div>
+  );
+}
+
+// The id is in the address (?id=), which only the browser knows: the page is
+// served as one file for every id.
+export default function Page() {
+  return (
+    <Suspense>
+      <PageContent />
+    </Suspense>
   );
 }

@@ -1,4 +1,5 @@
 ﻿"use client";
+import { adminRoutes } from "@/lib/admin-routes";
 
 import Image from "next/image";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -315,7 +316,7 @@ export default function CourseSubjectOverview({
           </div>
         </div>
         <Link
-          href={`/courses/${courseId}/edit`}
+          href={adminRoutes.courseEdit(courseId)}
           className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950/40 px-4 py-2.5 text-sm font-semibold text-blue-50 hover:bg-white/5"
         >
           <Plus size={16} />
@@ -392,7 +393,7 @@ export default function CourseSubjectOverview({
                 </div>
               </div>
               <Link
-                href={`/courses/${courseId}/edit`}
+                href={adminRoutes.courseEdit(courseId)}
                 className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-slate-950"
               >
                 বিষয় ঠিক করুন
@@ -473,7 +474,7 @@ export default function CourseSubjectOverview({
                         title: item.title,
                         meta: `${item.total_questions} প্রশ্ন`,
                         resultExam: item,
-                        onEdit: () => router.push(`/mcq/${item.id}/edit`),
+                        onEdit: () => router.push(adminRoutes.examEdit(item.id)),
                         onDelete: () => handleDelete("mcq", item.id, item.title, isLinked(item)),
                       }))}
                     />
@@ -734,7 +735,7 @@ function LectureAdminList({
           <div className="space-y-4 border-t border-amber-500/20 p-4">
             <ItemList empty="" items={bundle.resources.map((item) => ({ id: item.id, title: item.title, meta: item.resource_type }))} />
             <AssignmentCardList empty="" items={unlinkedAssignments} onDelete={onDeleteAssignment} onEdit={onEditAssignment} onTelegramMessage={onTelegramMessage} onView={onViewSubmissions} />
-            <ItemList empty="" items={unlinkedExams.map((exam) => ({ id: exam.id, title: exam.title, meta: `${exam.total_questions} প্রশ্ন`, resultExam: exam, onEdit: () => router.push(`/mcq/${exam.id}/edit`), onDelete: () => onDeleteExam(exam) }))} />
+            <ItemList empty="" items={unlinkedExams.map((exam) => ({ id: exam.id, title: exam.title, meta: `${exam.total_questions} প্রশ্ন`, resultExam: exam, onEdit: () => router.push(adminRoutes.examEdit(exam.id)), onDelete: () => onDeleteExam(exam) }))} />
           </div>
         </details>
       ) : null}
@@ -1067,7 +1068,7 @@ function AdminLectureCard({
                   meta: `${exam.total_questions} প্রশ্ন · ${EXAM_STATUS_LABELS[exam.status] ?? exam.status}`,
                   copyLink: { examId: exam.id, courseId: lecture.course, isDraft: exam.status !== "published" },
                   resultExam: exam,
-                  onEdit: () => router.push(`/mcq/${exam.id}/edit`),
+                  onEdit: () => router.push(adminRoutes.examEdit(exam.id)),
                   onDelete: () => onDeleteExam(exam),
                 }))}
               />
@@ -1088,7 +1089,7 @@ function AdminLectureCard({
                   title: exam.title,
                   meta: `${exam.total_questions} প্রশ্ন`,
                   resultExam: exam,
-                  onEdit: () => router.push(`/mcq/${exam.id}/edit`),
+                  onEdit: () => router.push(adminRoutes.examEdit(exam.id)),
                 }))}
               />
             </div>
