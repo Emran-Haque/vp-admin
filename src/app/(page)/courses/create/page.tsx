@@ -17,7 +17,7 @@ import { useCreateFaqMutation } from "@/redux/api/contentApi";
 import { useCreateCourseMaterialMutation } from "@/redux/api/courseMaterialsApi";
 import {
   useCreateExamMutation,
-  useAddExamQuestionMutation,
+  useAddExamQuestionsMutation,
   useUpdateQuestionImageMutation,
   usePublishExamMutation,
 } from "@/redux/api/examsApi";
@@ -125,6 +125,8 @@ function CourseCreateWizard({ initialMode }: { initialMode: BasicInfo["deliveryM
   const [persistedMaterialIds, setPersistedMaterialIds] = useState<Record<string, number>>({});
   const [persistedExamIds, setPersistedExamIds] = useState<Record<string, number>>({});
   const [persistedQuestionIds, setPersistedQuestionIds] = useState<Record<string, number>>({});
+  /** Questions whose picture is up, so a retry after a failed upload sends only the rest. */
+  const [uploadedImageIds, setUploadedImageIds] = useState<Record<string, true>>({});
 
   const [published, setPublished] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -138,7 +140,7 @@ function CourseCreateWizard({ initialMode }: { initialMode: BasicInfo["deliveryM
   const [createFaq] = useCreateFaqMutation();
   const [createCourseMaterial] = useCreateCourseMaterialMutation();
   const [createExam] = useCreateExamMutation();
-  const [addExamQuestion] = useAddExamQuestionMutation();
+  const [addExamQuestions] = useAddExamQuestionsMutation();
   const [updateQuestionImage] = useUpdateQuestionImageMutation();
   const [publishExam] = usePublishExamMutation();
 
@@ -290,13 +292,17 @@ function CourseCreateWizard({ initialMode }: { initialMode: BasicInfo["deliveryM
       }
     }
 
+    // One request for every question of a quiz, then one per picture. Sending
+    // them one by one made a 50-question quiz 50 requests and 50 regrades.
     const persistQuizQuestions = async (examId: number, questions: QuizQuestion[]) => {
-      for (let i = 0; i < questions.length; i++) {
-        const q = questions[i];
-        if (persistedQuestionIds[q.id] || !q.question.trim()) continue;
-        const createdQuestion = await addExamQuestion({
+      const serverIds: Record<string, number> = { ...persistedQuestionIds };
+      const pending = questions
+        .map((q, i) => ({ q, order: i + 1 }))
+        .filter(({ q }) => !serverIds[q.id] && q.question.trim());
+      if (pending.length > 0) {
+        const created = await addExamQuestions({
           examId,
-          data: {
+          questions: pending.map(({ q, order }) => ({
             question_text: q.question,
             image_alt_text: q.imageAltText,
             option_a: q.options[0] ?? "",
@@ -307,17 +313,20 @@ function CourseCreateWizard({ initialMode }: { initialMode: BasicInfo["deliveryM
             explanation: q.explanation.trim(),
             // Blank = the exam default, so a typed or CSV mark is only sent when set.
             ...(q.marks.trim() ? { marks: q.marks.trim() } : {}),
-            order: i + 1,
-          },
+            order,
+          })),
         }).unwrap();
-        if (q.imageFile) {
-          await updateQuestionImage({
-            id: createdQuestion.id,
-            file: q.imageFile,
-            altText: q.imageAltText,
-          }).unwrap();
-        }
-        setPersistedQuestionIds((prev) => ({ ...prev, [q.id]: createdQuestion.id }));
+        const added: Record<string, number> = {};
+        pending.forEach(({ q }, i) => {
+          added[q.id] = created[i].id;
+        });
+        Object.assign(serverIds, added);
+        setPersistedQuestionIds((prev) => ({ ...prev, ...added }));
+      }
+      for (const q of questions) {
+        if (!q.imageFile || !serverIds[q.id] || uploadedImageIds[q.id]) continue;
+        await updateQuestionImage({ id: serverIds[q.id], file: q.imageFile, altText: q.imageAltText }).unwrap();
+        setUploadedImageIds((prev) => ({ ...prev, [q.id]: true }));
       }
     };
 

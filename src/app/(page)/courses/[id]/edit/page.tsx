@@ -35,10 +35,8 @@ import {
   useCreateExamMutation,
   useUpdateExamMutation,
   useDeleteExamMutation,
-  useAddExamQuestionMutation,
-  useUpdateQuestionMutation,
+  useSaveExamQuestionsMutation,
   useUpdateQuestionImageMutation,
-  useDeleteQuestionMutation,
   usePublishExamMutation,
   useLazyGetExamQuestionsQuery,
   type ExamQuestion,
@@ -52,9 +50,40 @@ import CourseMcqAttemptSettings from "../includes/course-mcq-attempt-settings";
 import type { BasicInfo, CourseFiles, MaterialDraft, QuizQuestion, SubjectDraft, FaqDraft } from "../../create/includes/types";
 import { validateOfflineBatchInfo } from "../../create/includes/offline-batch-validation";
 import { usePermissions } from "@/hooks/use-permissions";
+import { isPersisted, saveQuestionPaper } from "../../../mcq/create/includes/question-save";
+import type { Question } from "../../../mcq/create/includes/types";
 
-const optionLetters = ["A", "B", "C", "D"] as const;
-const isPersisted = (id: string) => /^\d+$/.test(id);
+/** A quiz question as the MCQ paper saver knows it, and back. */
+const toPaperQuestion = (q: QuizQuestion): Question => ({
+  id: q.id,
+  text: q.question,
+  options: q.options,
+  correctIndex: q.correctIndex,
+  explanation: q.explanation.trim(),
+  marks: q.marks,
+  imageUrl: q.imageUrl,
+  imageFile: q.imageFile,
+  imageAltText: q.imageAltText,
+  removeImage: q.removeImage,
+});
+const fromPaperQuestion = (q: Question): QuizQuestion => ({
+  id: q.id,
+  question: q.text,
+  options: q.options,
+  correctIndex: q.correctIndex,
+  explanation: q.explanation,
+  marks: q.marks,
+  imageUrl: q.imageUrl,
+  imageFile: q.imageFile,
+  imageAltText: q.imageAltText,
+  removeImage: q.removeImage,
+});
+
+/** What a subject or FAQ is on the server, to send only the ones that changed. */
+const subjectKey = (s: { name: string; description: string }, ordering: number) =>
+  JSON.stringify([s.name, s.description, ordering]);
+const faqKey = (f: { question: string; answer: string }, ordering: number) =>
+  JSON.stringify([f.question, f.answer, ordering]);
 
 const emptyFiles: CourseFiles = { thumbnail: null, coverImage: null, promoVideoThumbnail: null, syllabusPdf: null };
 
@@ -158,6 +187,7 @@ type OriginalMaterial = {
   id: number;
   kind: MaterialKind;
   title: string;
+  ordering: number;
   videoUrl?: string;
   driveLink?: string;
   quizId?: number;
@@ -204,10 +234,8 @@ export default function Page() {
   const [createExam] = useCreateExamMutation();
   const [updateExam] = useUpdateExamMutation();
   const [deleteExam] = useDeleteExamMutation();
-  const [addExamQuestion] = useAddExamQuestionMutation();
-  const [updateQuestion] = useUpdateQuestionMutation();
+  const [saveExamQuestions] = useSaveExamQuestionsMutation();
   const [updateQuestionImage] = useUpdateQuestionImageMutation();
-  const [deleteQuestion] = useDeleteQuestionMutation();
   const [publishExam] = usePublishExamMutation();
   const [fetchExamQuestions] = useLazyGetExamQuestionsQuery();
 
@@ -225,10 +253,16 @@ export default function Page() {
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
   const initializedRef = useRef(false);
-  const originalSubjectIdsRef = useRef<number[]>([]);
-  const originalFaqIdsRef = useRef<number[]>([]);
+  /** Saved subjects and FAQs by id, as subjectKey / faqKey. */
+  const savedSubjectsRef = useRef<Map<string, string>>(new Map());
+  const savedFaqsRef = useRef<Map<string, string>>(new Map());
   const originalMaterialsRef = useRef<OriginalMaterial[]>([]);
-  const originalQuestionIdsRef = useRef<Map<number, number[]>>(new Map());
+  /** Quizzes made on this page: each one's saved paper, to send only what changed. */
+  const savedQuizPapersRef = useRef<Map<number, Map<string, string>>>(new Map());
+  /** Quizzes of removed materials, deleted after their material. */
+  const quizzesToDeleteRef = useRef<Set<number>>(new Set());
+  /** A new quiz's exam, made by a save that then failed: the next save reuses it. */
+  const createdQuizExamsRef = useRef<Map<string, number>>(new Map());
 
   const isLoading = isLoadingCourse || isLoadingSubjects || isLoadingFaqs || isLoadingMaterials;
 
@@ -242,11 +276,11 @@ export default function Page() {
 
     const courseSubjects = subjectsData.results;
     setSubjects(courseSubjects.map((s) => ({ id: String(s.id), name: s.name, description: s.description })));
-    originalSubjectIdsRef.current = courseSubjects.map((s) => s.id);
+    savedSubjectsRef.current = new Map(courseSubjects.map((s) => [String(s.id), subjectKey(s, s.ordering)]));
 
     const courseFaqs = faqsData.results.filter((f) => f.related_course === courseId);
     setFaqs(courseFaqs.map((f) => ({ id: String(f.id), question: f.question, answer: f.answer })));
-    originalFaqIdsRef.current = courseFaqs.map((f) => f.id);
+    savedFaqsRef.current = new Map(courseFaqs.map((f) => [String(f.id), faqKey(f, f.ordering)]));
 
     const materialsList = materialsData.results;
     const mcqMaterials = materialsList.filter((m) => m.kind === "mcq" && m.quiz != null);
@@ -270,15 +304,11 @@ export default function Page() {
         id: m.id,
         kind: m.kind,
         title: m.title,
+        ordering: m.ordering,
         videoUrl: m.video_url || "",
         driveLink: m.drive_link || "",
         quizId: m.quiz ?? undefined,
       }));
-      originalQuestionIdsRef.current = new Map(
-        mcqMaterials
-          .filter((m): m is CourseMaterial & { quiz: number } => m.quiz != null)
-          .map((m) => [m.quiz, (questionsByExam.get(m.quiz) ?? []).map((q) => q.id)])
-      );
     })();
   }, [course, subjectsData, faqsData, materialsData, courseId, fetchExamQuestions]);
 
@@ -385,25 +415,27 @@ export default function Page() {
       return;
     }
 
+    // Only what changed is sent: a subject, FAQ or material whose text or
+    // place moved, new ones and removed ones. When a request fails half way,
+    // the page keeps what did go through, so saving again never makes
+    // anything twice or deletes something already gone.
     const nextSubjects: SubjectDraft[] = [];
-    const nextFaqs: FaqDraft[] = [];
-    const nextMaterials: MaterialDraft[] = [];
-    const nextOriginalMaterials: OriginalMaterial[] = [];
-    const nextOriginalQuestionIds = new Map<number, number[]>();
-
     try {
-      // --- Subjects: create / update / delete ---
-      const currentSubjectIds = new Set(subjects.filter((s) => isPersisted(s.id)).map((s) => Number(s.id)));
-      for (const id of originalSubjectIdsRef.current.filter((id) => !currentSubjectIds.has(id))) {
-        await deleteCourseSubject(id).unwrap();
+      const subjectIds = new Set(subjects.filter((s) => isPersisted(s.id)).map((s) => s.id));
+      for (const id of [...savedSubjectsRef.current.keys()].filter((id) => !subjectIds.has(id))) {
+        await deleteCourseSubject(Number(id)).unwrap();
+        savedSubjectsRef.current.delete(id);
       }
       for (let i = 0; i < subjects.length; i++) {
         const s = subjects[i];
         if (isPersisted(s.id)) {
-          await updateCourseSubject({
-            id: Number(s.id),
-            data: { name: s.name, description: s.description, ordering: i },
-          }).unwrap();
+          if (savedSubjectsRef.current.get(s.id) !== subjectKey(s, i)) {
+            await updateCourseSubject({
+              id: Number(s.id),
+              data: { name: s.name, description: s.description, ordering: i },
+            }).unwrap();
+            savedSubjectsRef.current.set(s.id, subjectKey(s, i));
+          }
           nextSubjects.push(s);
         } else {
           const created = await createCourseSubject({
@@ -412,19 +444,32 @@ export default function Page() {
             description: s.description,
             ordering: i,
           }).unwrap();
+          savedSubjectsRef.current.set(String(created.id), subjectKey(s, i));
           nextSubjects.push({ id: String(created.id), name: s.name, description: s.description });
         }
       }
+      setSubjects(nextSubjects);
+    } catch (err) {
+      setSubjects([...nextSubjects, ...subjects.slice(nextSubjects.length)]);
+      setSaveError(`কোর্সের তথ্য সংরক্ষণ হয়েছে, কিন্তু বিষয়গুলো হয়নি: ${extractErrorMessage(err)}`);
+      setIsSaving(false);
+      return;
+    }
 
-      // --- FAQs: create / update / delete ---
-      const currentFaqIds = new Set(faqs.filter((f) => isPersisted(f.id)).map((f) => Number(f.id)));
-      for (const id of originalFaqIdsRef.current.filter((id) => !currentFaqIds.has(id))) {
-        await deleteFaq(id).unwrap();
+    const nextFaqs: FaqDraft[] = [];
+    try {
+      const faqIds = new Set(faqs.filter((f) => isPersisted(f.id)).map((f) => f.id));
+      for (const id of [...savedFaqsRef.current.keys()].filter((id) => !faqIds.has(id))) {
+        await deleteFaq(Number(id)).unwrap();
+        savedFaqsRef.current.delete(id);
       }
       for (let i = 0; i < faqs.length; i++) {
         const f = faqs[i];
         if (isPersisted(f.id)) {
-          await updateFaq({ id: Number(f.id), data: { question: f.question, answer: f.answer, ordering: i } }).unwrap();
+          if (savedFaqsRef.current.get(f.id) !== faqKey(f, i)) {
+            await updateFaq({ id: Number(f.id), data: { question: f.question, answer: f.answer, ordering: i } }).unwrap();
+            savedFaqsRef.current.set(f.id, faqKey(f, i));
+          }
           nextFaqs.push(f);
         } else {
           const created = await createFaq({
@@ -436,27 +481,45 @@ export default function Page() {
             ordering: i,
             is_active: true,
           }).unwrap();
+          savedFaqsRef.current.set(String(created.id), faqKey(f, i));
           nextFaqs.push({ id: String(created.id), question: f.question, answer: f.answer });
         }
       }
+      setFaqs(nextFaqs);
+    } catch (err) {
+      setFaqs([...nextFaqs, ...faqs.slice(nextFaqs.length)]);
+      setSaveError(`কোর্সের তথ্য সংরক্ষণ হয়েছে, কিন্তু FAQ হয়নি: ${extractErrorMessage(err)}`);
+      setIsSaving(false);
+      return;
+    }
 
-      // --- Course materials: create / update / delete ---
+    const nextMaterials: MaterialDraft[] = [];
+    const nextOriginalMaterials: OriginalMaterial[] = [];
+
+    try {
       const originalMaterialById = new Map(originalMaterialsRef.current.map((m) => [String(m.id), m]));
       const currentMaterialIds = new Set(materials.filter((m) => isPersisted(m.id)).map((m) => Number(m.id)));
 
-      for (const om of originalMaterialsRef.current) {
+      for (const om of [...originalMaterialsRef.current]) {
         if (currentMaterialIds.has(om.id)) continue;
         await deleteCourseMaterial(om.id).unwrap();
-        if (om.kind === "mcq" && om.quizId != null) await deleteExam(om.quizId).unwrap();
+        originalMaterialsRef.current = originalMaterialsRef.current.filter((m) => m.id !== om.id);
+        if (om.kind === "mcq" && om.quizId != null) quizzesToDeleteRef.current.add(om.quizId);
+      }
+      // A removed material's quiz goes too; one that failed before is tried again.
+      for (const quizId of [...quizzesToDeleteRef.current]) {
+        await deleteExam(quizId).unwrap();
+        quizzesToDeleteRef.current.delete(quizId);
       }
 
       for (let i = 0; i < materials.length; i++) {
         const item = materials[i];
         const originalItem = isPersisted(item.id) ? originalMaterialById.get(item.id) : undefined;
+        const moved = originalItem != null && originalItem.ordering !== i;
 
         if (item.kind === "video") {
           const changed =
-            !originalItem || originalItem.title !== item.title || (originalItem.videoUrl || "") !== (item.videoUrl || "");
+            !originalItem || moved || originalItem.title !== item.title || (originalItem.videoUrl || "") !== (item.videoUrl || "");
           let materialId: number;
           if (!changed && originalItem) {
             materialId = originalItem.id;
@@ -477,10 +540,11 @@ export default function Page() {
             materialId = created.id;
           }
           nextMaterials.push({ ...item, id: String(materialId) });
-          nextOriginalMaterials.push({ id: materialId, kind: "video", title: item.title, videoUrl: item.videoUrl || "" });
+          nextOriginalMaterials.push({ id: materialId, kind: "video", title: item.title, ordering: i, videoUrl: item.videoUrl || "" });
         } else if (item.kind === "pdf") {
           const changed =
             !originalItem ||
+            moved ||
             originalItem.title !== item.title ||
             item.file ||
             (item.driveLink || "") !== (originalItem.driveLink || "");
@@ -519,9 +583,13 @@ export default function Page() {
             }
           }
           nextMaterials.push({ ...item, id: String(materialId), file: null });
-          nextOriginalMaterials.push({ id: materialId, kind: "pdf", title: item.title, driveLink: item.driveLink || "" });
+          nextOriginalMaterials.push({ id: materialId, kind: "pdf", title: item.title, ordering: i, driveLink: item.driveLink || "" });
         } else {
+          // A quiz picked from the list (quizId) is edited on the MCQ page;
+          // only a quiz made here has its questions on this page.
+          const madeHere = item.quizId == null;
           let examId: number;
+          let newExam = false;
           if (item.quizId != null) {
             examId = item.quizId;
           } else if (originalItem?.quizId != null) {
@@ -529,6 +597,8 @@ export default function Page() {
             if (originalItem.title !== item.title) {
               await updateExam({ id: examId, data: { title: item.title } }).unwrap();
             }
+          } else if (createdQuizExamsRef.current.has(item.id)) {
+            examId = createdQuizExamsRef.current.get(item.id)!;
           } else {
             const createdExam = await createExam({
               course: courseId,
@@ -536,67 +606,48 @@ export default function Page() {
               duration_minutes: 30,
             }).unwrap();
             examId = createdExam.id;
+            newExam = true;
+            createdQuizExamsRef.current.set(item.id, examId);
           }
 
-          const originalQuestionIds =
-            originalItem?.quizId != null ? originalQuestionIdsRef.current.get(originalItem.quizId) ?? [] : [];
-          const currentQuestionIds = new Set(
-            (item.questions ?? []).filter((q) => isPersisted(q.id)).map((q) => Number(q.id))
-          );
-          for (const qId of originalQuestionIds.filter((id) => !currentQuestionIds.has(id))) {
-            await deleteQuestion(qId).unwrap();
-          }
-
-          const questions = item.questions ?? [];
-          const nextQuestions: QuizQuestion[] = [];
-          for (let qIndex = 0; qIndex < questions.length; qIndex++) {
-            const q = questions[qIndex];
-            if (!q.question.trim()) continue;
-            const data = {
-              question_text: q.question,
-              image_alt_text: q.imageAltText,
-              ...(q.removeImage && !q.imageFile ? { image: null } : {}),
-              option_a: q.options[0] ?? "",
-              option_b: q.options[1] ?? "",
-              option_c: q.options[2] ?? "",
-              option_d: q.options[3] ?? "",
-              correct_option: optionLetters[q.correctIndex ?? 0],
-              // Sent back as loaded: this save used to blank every explanation.
-              explanation: q.explanation.trim(),
-              ...(q.marks.trim() ? { marks: q.marks.trim() } : {}),
-              order: qIndex + 1,
-            };
-            let savedQuestion;
-            if (isPersisted(q.id)) {
-              savedQuestion = await updateQuestion({ id: Number(q.id), data }).unwrap();
-            } else {
-              savedQuestion = await addExamQuestion({ examId, data }).unwrap();
-            }
-            if (q.imageFile) {
-              savedQuestion = await updateQuestionImage({
-                id: savedQuestion.id,
-                file: q.imageFile,
-                altText: q.imageAltText,
-              }).unwrap();
-            }
-            nextQuestions.push({
-              ...q,
-              id: String(savedQuestion.id),
-              imageUrl: savedQuestion.image,
-              imageFile: null,
-              imageAltText: savedQuestion.image_alt_text,
-              removeImage: false,
+          let nextQuestions = item.questions ?? [];
+          if (madeHere) {
+            const outcome = await saveQuestionPaper({
+              questions: nextQuestions.map(toPaperQuestion),
+              saved: savedQuizPapersRef.current.get(examId) ?? new Map(),
+              optionalEnabled: false,
+              bySection: false,
+              // A course quiz has no Optional sections; leave the field alone.
+              send: (plan) =>
+                saveExamQuestions({
+                  examId,
+                  questions: plan.questions.map((q) => {
+                    const rest = { ...q };
+                    delete rest.optional_subject;
+                    return rest;
+                  }),
+                  delete: plan.delete,
+                }).unwrap(),
+              uploadImage: (q) =>
+                updateQuestionImage({ id: Number(q.id), file: q.imageFile!, altText: q.imageAltText }).unwrap(),
             });
-          }
-          if (nextQuestions.length > 0) {
-            await publishExam(examId).unwrap().catch(() => undefined);
+            savedQuizPapersRef.current.set(examId, outcome.saved);
+            nextQuestions = outcome.questions.map(fromPaperQuestion);
+            if (outcome.error) throw new Error(`"${item.title}" কুইজ: ${outcome.error}`);
+            if ((newExam || outcome.changes > 0) && nextQuestions.length > 0) {
+              await publishExam(examId).unwrap().catch(() => undefined);
+            }
           }
 
           let materialId: number;
           if (originalItem) {
             materialId = originalItem.id;
-            if (originalItem.title !== item.title) {
-              await updateCourseMaterial({ id: materialId, data: { title: item.title, ordering: i } }).unwrap();
+            const quizChanged = originalItem.quizId !== examId;
+            if (originalItem.title !== item.title || moved || quizChanged) {
+              await updateCourseMaterial({
+                id: materialId,
+                data: { title: item.title, ordering: i, ...(quizChanged ? { quiz: examId } : {}) },
+              }).unwrap();
             }
           } else {
             const createdMaterial = await createCourseMaterial({
@@ -607,26 +658,30 @@ export default function Page() {
               ordering: i,
             }).unwrap();
             materialId = createdMaterial.id;
+            createdQuizExamsRef.current.delete(item.id);
           }
 
           nextMaterials.push({ ...item, id: String(materialId), questions: nextQuestions });
-          nextOriginalMaterials.push({ id: materialId, kind: "mcq", title: item.title, quizId: examId });
-          nextOriginalQuestionIds.set(examId, nextQuestions.map((q) => Number(q.id)));
+          nextOriginalMaterials.push({ id: materialId, kind: "mcq", title: item.title, ordering: i, quizId: examId });
         }
       }
     } catch (err) {
-      setSaveError(`ম্যাটেরিয়াল সংরক্ষণ করা যায়নি: ${extractErrorMessage(err)}`);
+      // Items before the failed one are saved; the rest stay as they were,
+      // removed ones still waiting to be deleted included.
+      const done = nextMaterials.length;
+      const doneIds = new Set(materials.slice(0, done).map((item) => item.id));
+      setMaterials([...nextMaterials, ...materials.slice(done)]);
+      originalMaterialsRef.current = [
+        ...nextOriginalMaterials,
+        ...originalMaterialsRef.current.filter((m) => !doneIds.has(String(m.id))),
+      ];
+      setSaveError(`ম্যাটেরিয়াল সংরক্ষণ করা যায়নি: ${err instanceof Error ? err.message : extractErrorMessage(err)}`);
       setIsSaving(false);
       return;
     }
 
-    setSubjects(nextSubjects);
-    setFaqs(nextFaqs);
     setMaterials(nextMaterials);
-    originalSubjectIdsRef.current = nextSubjects.map((s) => Number(s.id));
-    originalFaqIdsRef.current = nextFaqs.map((f) => Number(f.id));
     originalMaterialsRef.current = nextOriginalMaterials;
-    originalQuestionIdsRef.current = nextOriginalQuestionIds;
 
     setFiles(emptyFiles);
     setIsSaving(false);

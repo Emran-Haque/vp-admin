@@ -18,10 +18,8 @@ import {
   useGetExamQuery,
   useGetExamQuestionsQuery,
   useUpdateExamMutation,
-  useAddExamQuestionMutation,
-  useUpdateQuestionMutation,
+  useSaveExamQuestionsMutation,
   useUpdateQuestionImageMutation,
-  useDeleteQuestionMutation,
   usePublishExamMutation,
   usePublishExamResultMutation,
   useGetExamAttemptsQuery,
@@ -41,10 +39,10 @@ import ConfirmActionDialog from "@/components/confirm-action-dialog";
 import LinkCoursesButton from "@/components/link-courses-button";
 import { usePermissions } from "@/hooks/use-permissions";
 import LinkedCoursesBadge from "@/components/linked-courses-badge";
+import { isPersisted, saveQuestionPaper, snapshot } from "../../create/includes/question-save";
 import type { ExamBasicInfo, Question } from "../../create/includes/types";
 
 const optionLetters = ["A", "B", "C", "D"] as const;
-const isPersisted = (id: string) => /^\d+$/.test(id);
 
 export default function Page() {
   const params = useParams<{ id: string }>();
@@ -72,10 +70,8 @@ export default function Page() {
   );
 
   const [updateExam] = useUpdateExamMutation();
-  const [addExamQuestion] = useAddExamQuestionMutation();
-  const [updateQuestion] = useUpdateQuestionMutation();
+  const [saveExamQuestions] = useSaveExamQuestionsMutation();
   const [updateQuestionImage] = useUpdateQuestionImageMutation();
-  const [deleteQuestion] = useDeleteQuestionMutation();
   const [publishExam] = usePublishExamMutation();
   const [publishExamResult] = usePublishExamResultMutation();
   const [recalculateLeaderboard] = useRecalculateLeaderboardMutation();
@@ -87,8 +83,12 @@ export default function Page() {
   const [showRegradeConfirm, setShowRegradeConfirm] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [problemIds, setProblemIds] = useState<ReadonlySet<string>>(new Set());
+  const [focus, setFocus] = useState<{ id: string } | null>(null);
 
   const initializedRef = useRef(false);
+  /** Each saved question as the server has it, so a save sends only what changed. */
+  const savedStateRef = useRef<Map<string, string>>(new Map());
   const originalQuestionIdsRef = useRef<Set<number>>(new Set());
   const originalCorrectOptionsRef = useRef<Map<number, string>>(new Map());
   /** Marks each question had when loaded — changing one forces a regrade. */
@@ -141,6 +141,7 @@ export default function Page() {
       marks: normalizeMarks(q.marks),
     }));
     setQuestions(loadedQuestions);
+    savedStateRef.current = snapshot(loadedQuestions, exam.optional_enabled ?? false);
     originalQuestionIdsRef.current = new Set(questionsData.map((q) => q.id));
     originalCorrectOptionsRef.current = new Map(
       questionsData.map((q) => [q.id, q.correct_option])
@@ -178,7 +179,7 @@ export default function Page() {
     if (hasMarksChange) return true;
 
     const currentQuestionIds = new Set(
-      questions.filter((q) => isPersisted(q.id)).map((q) => Number(q.id))
+      questions.filter((q) => isPersisted(q.id) && q.text.trim()).map((q) => Number(q.id))
     );
     const hasRemovedQuestion = [...originalQuestionIdsRef.current].some(
       (id) => !currentQuestionIds.has(id)
@@ -282,79 +283,40 @@ export default function Page() {
       return;
     }
 
-    const currentQuestionIds = new Set(
-      questions.filter((q) => isPersisted(q.id)).map((q) => Number(q.id))
-    );
-    const removedQuestionIds = [...originalQuestionIdsRef.current].filter(
-      (id) => !currentQuestionIds.has(id)
-    );
-
-    for (const id of removedQuestionIds) {
-      try {
-        await deleteQuestion(id).unwrap();
-      } catch (err) {
-        setSaveError(`প্রশ্ন ডিলিট করা যায়নি: ${extractErrorMessage(err)}`);
-        setIsSaving(false);
-        return;
-      }
+    // Only new, edited and removed questions go, in one request: all of them
+    // are saved or none. Pictures follow one by one.
+    const outcome = await saveQuestionPaper({
+      questions,
+      saved: savedStateRef.current,
+      optionalEnabled: basicInfo.optionalEnabled,
+      bySection: basicInfo.optionalEnabled,
+      send: (plan) => saveExamQuestions({ examId, ...plan }).unwrap(),
+      uploadImage: (q) =>
+        updateQuestionImage({ id: Number(q.id), file: q.imageFile!, altText: q.imageAltText }).unwrap(),
+    });
+    setQuestions(outcome.questions);
+    savedStateRef.current = outcome.saved;
+    setProblemIds(new Set(outcome.problemIds));
+    if (outcome.problemIds[0]) {
+      setStep(2);
+      setFocus({ id: outcome.problemIds[0] });
     }
-
-    const savedQuestionIds = new Set<number>();
-    const savedCorrectOptions = new Map<number, string>();
-
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
-      if (!q.text.trim()) continue;
-      const correctOption = optionLetters[q.correctIndex ?? 0];
-      const data = {
-        question_text: q.text,
-        image_alt_text: q.imageAltText,
-        ...(q.removeImage && !q.imageFile ? { image: null } : {}),
-        option_a: q.options[0] ?? "",
-        option_b: q.options[1] ?? "",
-        option_c: q.options[2] ?? "",
-        option_d: q.options[3] ?? "",
-        correct_option: correctOption,
-        explanation: q.explanation,
-        optional_subject: basicInfo.optionalEnabled ? (q.optionalSubject ?? "") : "",
-        // Blank only happens on a brand-new question the admin left alone —
-        // omitting it lets the server apply the exam default.
-        ...(q.marks.trim() ? { marks: q.marks.trim() } : {}),
-        order: i + 1,
-      };
-      try {
-        let savedQuestion;
-        if (isPersisted(q.id)) {
-          savedQuestion = await updateQuestion({ id: Number(q.id), data }).unwrap();
-        } else {
-          savedQuestion = await addExamQuestion({ examId, data }).unwrap();
-        }
-        if (q.imageFile) {
-          savedQuestion = await updateQuestionImage({
-            id: savedQuestion.id,
-            file: q.imageFile,
-            altText: q.imageAltText,
-          }).unwrap();
-        }
-        savedQuestionIds.add(savedQuestion.id);
-        savedCorrectOptions.set(savedQuestion.id, correctOption);
-        setQuestions((prev) => prev.map((item) =>
-          item.id === q.id
-            ? {
-                ...item,
-                id: String(savedQuestion.id),
-                imageUrl: savedQuestion.image,
-                imageFile: null,
-                imageAltText: savedQuestion.image_alt_text,
-                removeImage: false,
-              }
-            : item
-        ));
-      } catch (err) {
-        setSaveError(`প্রশ্ন ${i + 1} সেভ করা যায়নি: ${extractErrorMessage(err)}`);
-        setIsSaving(false);
-        return;
-      }
+    if (outcome.textSaved) {
+      const kept = outcome.questions.filter((q) => isPersisted(q.id));
+      originalQuestionIdsRef.current = new Set(kept.map((q) => Number(q.id)));
+      originalCorrectOptionsRef.current = new Map(
+        kept.map((q) => [Number(q.id), optionLetters[q.correctIndex ?? 0]])
+      );
+      originalMarksRef.current = new Map(kept.map((q) => [Number(q.id), q.marks || basicInfo.marksPerQuestion || "1"]));
+    }
+    if (outcome.error) {
+      setSaveError(
+        outcome.textSaved
+          ? outcome.error
+          : `পরীক্ষার তথ্য সংরক্ষণ হয়েছে, কিন্তু প্রশ্নগুলো হয়নি। ${outcome.error}`
+      );
+      setIsSaving(false);
+      return;
     }
 
     if (basicInfo.status === "published" && exam?.status !== "published") {
@@ -363,7 +325,6 @@ export default function Page() {
         ? optionalPaperProblems(questions, paper, basicInfo.marksPerQuestion || "1")
         : [];
       if (problems.length > 0) {
-        originalQuestionIdsRef.current = savedQuestionIds;
         setSaveError(`চেঞ্জ সেভ হয়েছে, কিন্তু পরীক্ষা পাবলিশ হয়নি। ${problems.join(" ")}`);
         setIsSaving(false);
         return;
@@ -371,9 +332,6 @@ export default function Page() {
       try {
         await publishExam(examId).unwrap();
       } catch (err) {
-        // The questions are already stored; without this the next save would
-        // try to delete the same ones again and stop there.
-        originalQuestionIdsRef.current = savedQuestionIds;
         setSaveError(`পরীক্ষা পাবলিশ করা যায়নি: ${extractErrorMessage(err)}`);
         setIsSaving(false);
         return;
@@ -414,8 +372,6 @@ export default function Page() {
       }
     }
 
-    originalQuestionIdsRef.current = savedQuestionIds;
-    originalCorrectOptionsRef.current = savedCorrectOptions;
     setIsSaving(false);
     if (shouldWarnAboutRegrade) {
       setSaveMessage(
@@ -463,7 +419,7 @@ export default function Page() {
         isSaving={isSaving}
         onPrev={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2) : s))}
         onNext={() => setStep((s) => (s < 3 ? ((s + 1) as 2 | 3) : s))}
-        onSave={handleSave}
+        onSave={() => void handleSave()}
       />
 
       {exam.course !== null && (
@@ -532,6 +488,8 @@ export default function Page() {
               paper={optionalPaperOf(basicInfo)}
               defaultMarks={basicInfo.marksPerQuestion || "1"}
               onChange={setQuestions}
+              problemIds={problemIds}
+              focus={focus}
             />
           )}
           {step === 3 && <StepReview basicInfo={basicInfo} questions={questions} published={false} />}
@@ -553,7 +511,7 @@ export default function Page() {
         isSaving={isSaving}
         onPrev={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2) : s))}
         onNext={() => setStep((s) => (s < 3 ? ((s + 1) as 2 | 3) : s))}
-        onSave={handleSave}
+        onSave={() => void handleSave()}
       />
 
       <ConfirmActionDialog

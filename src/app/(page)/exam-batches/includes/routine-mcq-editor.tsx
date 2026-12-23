@@ -8,9 +8,8 @@ import {
   useSaveExamQuestionsMutation,
   useUpdateQuestionImageMutation,
   usePublishExamMutation,
-  type SaveExamQuestionsError,
 } from "@/redux/api/examsApi";
-import { extractErrorMessage, getApiErrorStatus } from "@/lib/api-error";
+import { extractErrorMessage } from "@/lib/api-error";
 import { Loader, PageLoader } from "@/components/loaders";
 import ErrorState from "@/components/error-state";
 import StepQuestions from "../../mcq/create/includes/step-questions";
@@ -18,20 +17,11 @@ import { normalizeMarks } from "../../mcq/create/includes/marks";
 import { questionsToComplete } from "../../mcq/create/includes/question-check";
 import { optionalPaperProblems, type OptionalPaper } from "../../mcq/create/includes/sections";
 import type { Question } from "../../mcq/create/includes/types";
-import { describeRefusal, fingerprint, planSave, questionLabel } from "./question-save";
+import { saveQuestionPaper, snapshot } from "../../mcq/create/includes/question-save";
 
 /** A minimal, questions-only MCQ editor for a batch routine exam: just add
  *  questions (manual or CSV) and publish — schedule/marks already come from the
  *  routine, so none of the course-exam fields are shown here. */
-function snapshot(questions: Question[], optionalEnabled: boolean): Map<string, string> {
-  return new Map(
-    questions
-      .filter((q) => q.text.trim())
-      .map((q, i) => [q.id, fingerprint(q, optionalEnabled, i + 1)] as const)
-      .filter(([id]) => /^\d+$/.test(id)),
-  );
-}
-
 export default function RoutineMcqEditor({
   examId,
   examTitle,
@@ -95,73 +85,26 @@ export default function RoutineMcqEditor({
 
   /**
    * One request for all the text (all of it saved, or none), then pictures.
-   * Returns false, with the problem shown, when the paper was refused.
+   * Returns false, with the problem shown, when anything did not go through.
    */
   const persistQuestions = async (): Promise<boolean> => {
     const optionalEnabled = Boolean(exam?.optional_enabled);
-    const plan = planSave(questions, savedState.current, optionalEnabled);
-    let current = questions;
-    if (plan.items.length > 0 || plan.remove.length > 0) {
-      setProgress(`${plan.items.length + plan.remove.length}টি পরিবর্তন সংরক্ষণ হচ্ছে…`);
-      let result;
-      try {
-        result = await saveExamQuestions({ examId, questions: plan.items, delete: plan.remove }).unwrap();
-      } catch (err) {
-        if (getApiErrorStatus(err) !== 400) {
-          const reason = extractErrorMessage(err);
-          throw new Error(`${reason} কিছুই সংরক্ষণ হয়নি — আবার চেষ্টা করুন।`);
-        }
-        const refusal = describeRefusal(
-          (err as { data?: SaveExamQuestionsError }).data,
-          plan.localIds,
-          questions,
-          Boolean(paper),
-        );
-        setProblemIds(new Set(refusal.problemIds));
-        if (refusal.problemIds[0]) setFocus({ id: refusal.problemIds[0] });
-        setError(refusal.message);
-        return false;
-      }
-      // New questions get their server id; everything else stays as typed.
-      const newIds = new Map(plan.localIds.map((localId, i) => [localId, String(result.questions[i].id)]));
-      const byId = new Map(result.questions.map((q) => [String(q.id), q]));
-      current = questions
-        .filter((q) => q.text.trim())
-        .map((q) => {
-          const id = newIds.get(q.id) ?? q.id;
-          const fresh = byId.get(id);
-          return fresh
-            ? { ...q, id, imageUrl: fresh.image, imageAltText: fresh.image_alt_text, removeImage: false }
-            : { ...q, id };
-        });
-    } else {
-      current = questions.filter((q) => q.text.trim());
-    }
-    setProblemIds(new Set());
-    setQuestions(current);
-    savedState.current = snapshot(current, optionalEnabled);
-
-    // Pictures go one by one after the text: a failed one does not undo the rest.
-    const withImage = current.filter((q) => q.imageFile);
-    const failed: string[] = [];
-    for (let i = 0; i < withImage.length; i++) {
-      const q = withImage[i];
-      setProgress(`ছবি আপলোড হচ্ছে… (${i + 1}/${withImage.length})`);
-      try {
-        const uploaded = await updateQuestionImage({ id: Number(q.id), file: q.imageFile!, altText: q.imageAltText }).unwrap();
-        current = current.map((item) =>
-          item.id === q.id ? { ...item, imageUrl: uploaded.image, imageFile: null, imageAltText: uploaded.image_alt_text } : item,
-        );
-      } catch {
-        failed.push(q.id);
-      }
-    }
-    if (withImage.length > 0) setQuestions(current);
-    if (failed.length > 0) {
-      setProblemIds(new Set(failed));
-      setFocus({ id: failed[0] });
-      const names = failed.map((id) => questionLabel(current, id, Boolean(paper))).join(", ");
-      setError(`প্রশ্নের লেখা সংরক্ষণ হয়েছে, কিন্তু ${names}-এর ছবি আপলোড হয়নি। আবার সংরক্ষণ করলে শুধু ছবিগুলো আবার যাবে।`);
+    const outcome = await saveQuestionPaper({
+      questions,
+      saved: savedState.current,
+      optionalEnabled,
+      bySection: Boolean(paper),
+      send: (plan) => saveExamQuestions({ examId, ...plan }).unwrap(),
+      uploadImage: (q) =>
+        updateQuestionImage({ id: Number(q.id), file: q.imageFile!, altText: q.imageAltText }).unwrap(),
+      onProgress: setProgress,
+    });
+    setQuestions(outcome.questions);
+    savedState.current = outcome.saved;
+    setProblemIds(new Set(outcome.problemIds));
+    if (outcome.problemIds[0]) setFocus({ id: outcome.problemIds[0] });
+    if (outcome.error) {
+      setError(outcome.error);
       return false;
     }
     return true;

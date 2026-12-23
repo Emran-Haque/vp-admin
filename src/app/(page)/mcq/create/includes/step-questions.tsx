@@ -46,9 +46,14 @@ export default function StepQuestions({
   problemIds,
   focus,
 }: Props) {
-  const [selectedId, setSelectedId] = useState<string | null>(questions[0]?.id ?? null);
+  // Opened straight onto a refused question (the save ran from another step),
+  // start on it: a focus present at mount is never "new" below.
+  const focusTarget = focus ? questions.find((question) => question.id === focus.id) : undefined;
+  const [selectedId, setSelectedId] = useState<string | null>(focusTarget?.id ?? questions[0]?.id ?? null);
   const [importErrors, setImportErrors] = useState<string[]>([]);
-  const [openSection, setOpenSection] = useState(COMMON);
+  const [openSection, setOpenSection] = useState(
+    paper && focusTarget ? focusTarget.optionalSubject ?? COMMON : COMMON,
+  );
   const [lastImport, setLastImport] = useState<{ section: string; ids: string[] } | null>(null);
 
   const sections = paper ? buildSections(questions, paper, defaultMarks) : null;
